@@ -54,7 +54,7 @@ describe('App', () => {
   it('opens the slot game at #/slot', () => {
     window.location.hash = '#/slot'
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Wheels Go round Tiger' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Slot game' })).toBeInTheDocument()
   })
 
   it('opens the slot capacity screen at #/settings/slot-capacity', async () => {

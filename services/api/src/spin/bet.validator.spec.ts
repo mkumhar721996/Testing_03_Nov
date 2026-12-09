@@ -11,6 +11,11 @@ describe('validateBet', () => {
     expect(validateBet(10, 5)).toEqual(validateBet(4, 100));
   });
 
+  it('rejects a bet outside the operator limits (AC1)', () => {
+    expect(validateBet(10, 100, [2, 3, 5]).ok).toBe(false);
+    expect(validateBet(5, 100, [2, 3, 5])).toEqual({ ok: true });
+  });
+
   it('accepts an allowed bet the balance covers (AC10)', () => {
     expect(validateBet(5, 100)).toEqual({ ok: true });
     expect(validateBet(5, 5)).toEqual({ ok: true });

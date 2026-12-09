@@ -1,0 +1,125 @@
+openapi: 3.0.3
+info:
+  title: Application API - spin
+  version: 1.0.0
+  description: Play-money slot spins. The player is identified by the x-guest-id header only.
+paths:
+  /spin:
+    post:
+      summary: Place a bet and spin. Idempotent on spinId.
+      parameters:
+        - $ref: '#/components/parameters/GuestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bet, spinId]
+              properties:
+                bet: { type: number, enum: [1, 2, 3, 5, 10] }
+                spinId: { type: string, format: uuid, description: Client-generated; a repeat returns the stored spin. }
+      responses:
+        '200':
+          description: The settled spin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpinOutcome' }
+        '400':
+          description: Bad guest id, spin id or bet, bet outside the operator limits, or bet above the balance. Nothing is changed.
+  /spin/config:
+    get:
+      summary: Bet steps within the operator limits, and the balance.
+      parameters:
+        - $ref: '#/components/parameters/GuestId'
+      responses:
+        '200':
+          description: Offered steps and balance.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [steps, balance]
+                properties:
+                  steps: { type: array, items: { type: number } }
+                  balance: { type: number }
+  /spin/history:
+    get:
+      summary: The player's last 20 spins, newest first.
+      parameters:
+        - $ref: '#/components/parameters/GuestId'
+      responses:
+        '200':
+          description: History rows.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, spunAt, bet, result, payout]
+                  properties:
+                    id: { type: string, format: uuid }
+                    spunAt: { type: string, format: date-time }
+                    bet: { type: number }
+                    result: { type: string }
+                    payout: { type: number }
+  /spin/{id}:
+    get:
+      summary: A stored spin of this player.
+      parameters:
+        - $ref: '#/components/parameters/GuestId'
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The stored spin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpinOutcome' }
+        '404':
+          description: No such spin for this player.
+components:
+  parameters:
+    GuestId:
+      name: x-guest-id
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Cells:
+      type: array
+      description: '[row, reel] cells, 0-based.'
+      items: { type: array, items: { type: integer }, minItems: 2, maxItems: 2 }
+    SpinOutcome:
+      type: object
+      required: [spinId, grid, bet, evaluation, jackpotTrigger, balance, payout]
+      properties:
+        spinId: { type: string, format: uuid }
+        grid: { type: array, description: 3 rows of 5 symbols., items: { type: array, items: { type: string } } }
+        bet: { type: number }
+        jackpotTrigger: { type: boolean }
+        balance: { type: number, description: The balance after the spin was settled. }
+        payout: { type: number }
+        evaluation:
+          type: object
+          required: [stakePerLine, wins, scatterWin, totalWin]
+          properties:
+            stakePerLine: { type: number }
+            totalWin: { type: number }
+            wins:
+              type: array
+              items:
+                type: object
+                properties:
+                  payline: { type: integer, minimum: 1, maximum: 10 }
+                  symbol: { type: string }
+                  count: { type: integer, enum: [3, 4, 5] }
+                  win: { type: number }
+                  positions: { $ref: '#/components/schemas/Cells' }
+            scatterWin:
+              nullable: true
+              type: object
+              properties:
+                count: { type: integer, enum: [3, 4, 5] }
+                win: { type: number }
+                positions: { $ref: '#/components/schemas/Cells' }
