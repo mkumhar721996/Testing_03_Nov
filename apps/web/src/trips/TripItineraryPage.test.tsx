@@ -62,6 +62,11 @@ const openDialog = async () => {
 }
 
 describe('TripItineraryPage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
   it('shows each day as its own column with label and date (AC1)', async () => {
     renderPage(fakeApi())
     const day2 = await screen.findByRole('region', { name: 'Day 2' })
@@ -180,7 +185,6 @@ describe('TripItineraryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Share trip' }))
     expect(writeText).toHaveBeenCalledWith(window.location.href)
     expect(await screen.findByText('Link to Lisbon and Porto copied')).toBeInTheDocument()
-    vi.unstubAllGlobals()
   })
 
   it('tells the user when the link cannot be copied', async () => {
@@ -190,7 +194,6 @@ describe('TripItineraryPage', () => {
     await screen.findByRole('region', { name: 'Day 1' })
     fireEvent.click(screen.getByRole('button', { name: 'Share trip' }))
     expect(await screen.findByText('Could not copy the link')).toBeInTheDocument()
-    vi.unstubAllGlobals()
   })
 
   it('keeps the itinerary when the refetch after a successful add fails', async () => {
@@ -220,7 +223,5 @@ describe('TripItineraryPage', () => {
     clear.mockClear()
     view.unmount()
     expect(clear).toHaveBeenCalled()
-    clear.mockRestore()
-    vi.unstubAllGlobals()
   })
 })

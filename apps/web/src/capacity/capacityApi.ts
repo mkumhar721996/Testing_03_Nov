@@ -1,4 +1,4 @@
-import { identityHeaders } from './identity'
+import { HttpError, request as sharedRequest } from '../api/request'
 
 export interface DayRow {
   day: string
@@ -41,14 +41,12 @@ export class NotAdminError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    headers: { 'content-type': 'application/json', ...identityHeaders() },
-  })
-  if (res.status === 403) throw new NotAdminError()
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`)
-  return (await res.json()) as T
+  try {
+    return await sharedRequest<T>(path, init)
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 403) throw new NotAdminError()
+    throw e
+  }
 }
 
 export const fetchVisitLimits = (fromDay: string, days: number) =>
