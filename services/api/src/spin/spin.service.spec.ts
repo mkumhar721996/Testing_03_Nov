@@ -32,6 +32,16 @@ function setup({ trigger = false, balance = 100 } = {}) {
 }
 
 describe('SpinService', () => {
+  it('includes the jackpot in the stored and returned win (AC1)', async () => {
+    const repo = new MemoryRepo();
+    const policy: JackpotPolicy = { decide: () => ({ pool: 'test-pool', contribution: 0.05, trigger: false }) };
+    const allTop: Grid = [0, 1, 2].map((row) => Array(5).fill(row === 1 ? 'S1' : 'SCATTER')) as Grid;
+    const service = new SpinService(repo, policy, () => allTop, { getBalance: async () => 100 } as PlayerRepository);
+    const out = await service.spin('guest-1', 5);
+    expect(repo.saved[0].totalWin).toBe(out.evaluation.totalWin);
+    expect(out.evaluation.jackpotPrize).toBeGreaterThan(0);
+  });
+
   it('never uses a client-sent grid (AC1, AC2)', async () => {
     const { service, repo } = setup();
     const clientGrid = [0, 1, 2].map(() => Array(5).fill('S1'));

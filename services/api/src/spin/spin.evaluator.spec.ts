@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAYLINES, PAYTABLE_MILLI, TOP_PAYING_SYMBOL, type Grid, type Symbol } from './spin.constants';
+import { JACKPOT_MULTIPLE, PAYLINES, PAYTABLE_MILLI, TOP_PAYING_SYMBOL, type Grid, type Symbol } from './spin.constants';
 import { evaluateSpin, roundHalfUpCents } from './spin.evaluator';
 
 // Scatter filler never pays on a line, so only the lines we set up can win.
@@ -86,7 +86,7 @@ describe('evaluateSpin', () => {
     expect(evaluateSpin(gridWithLine(0, Array<Symbol>(5).fill('WILD')), 10).wins[0]).toMatchObject({
       symbol: TOP_PAYING_SYMBOL,
       count: 5,
-      win: PAYTABLE_MILLI[TOP_PAYING_SYMBOL][5] / 1000,
+      win: 10 * JACKPOT_MULTIPLE,
     });
   });
 
@@ -114,6 +114,40 @@ describe('evaluateSpin', () => {
   it('takes the better reading of leading wilds', () => {
     const r = evaluateSpin(gridWithLine(0, ['WILD', 'WILD', 'WILD', 'S10', 'S6']), 10);
     expect(r.wins[0]).toMatchObject({ symbol: TOP_PAYING_SYMBOL, count: 3 });
+  });
+});
+
+describe('fixed jackpot', () => {
+  const fiveTop = () => gridWithLine(0, Array<Symbol>(5).fill(TOP_PAYING_SYMBOL));
+
+  it('pays the fixed jackpot for 5 of the top symbol (AC1)', () => {
+    const r = evaluateSpin(fiveTop(), 5);
+    expect(r.jackpotPrize).toBe(5 * JACKPOT_MULTIPLE);
+    expect(r.totalWin).toBe(5 * JACKPOT_MULTIPLE);
+    expect(r.wins[0]).toMatchObject({ payline: 0, symbol: TOP_PAYING_SYMBOL, count: 5, jackpot: true });
+  });
+
+  it('pays no jackpot for 4 of the top symbol (AC2)', () => {
+    const r = evaluateSpin(gridWithLine(0, ['S1', 'S1', 'S1', 'S1', 'S6']), 10);
+    expect(r.jackpotPrize).toBe(0);
+    expect(r.wins[0].jackpot).toBeUndefined();
+    expect(r.totalWin).toBe(PAYTABLE_MILLI.S1[4] / 1000);
+  });
+
+  it.each([[1, 10], [2, 10], [3, 10], [5, 10], [1, 2]])('prize/bet is constant (AC3) %d vs %d', (small, large) => {
+    const g = fiveTop();
+    expect(evaluateSpin(g, large).jackpotPrize / large).toBe(evaluateSpin(g, small).jackpotPrize / small);
+  });
+
+  it('pays equal prizes at the same bet (AC4)', () => {
+    const a = evaluateSpin(fiveTop(), 5);
+    const b = evaluateSpin(gridWithLine(3, Array<Symbol>(5).fill(TOP_PAYING_SYMBOL)), 5);
+    expect(a.jackpotPrize).toBe(b.jackpotPrize);
+  });
+
+  it('lets a wild substitute in the jackpot line', () => {
+    const r = evaluateSpin(gridWithLine(0, ['S1', 'S1', 'S1', 'S1', 'WILD']), 5);
+    expect(r.jackpotPrize).toBe(5 * JACKPOT_MULTIPLE);
   });
 });
 

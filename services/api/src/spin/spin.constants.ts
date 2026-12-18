@@ -55,3 +55,7 @@ export const REEL_STRIPS: readonly (readonly Symbol[])[] = Array.from({ length: 
 export const TOP_PAYING_SYMBOL: RegularSymbol = 'S1';
 
 export const ALLOWED_BETS = [1, 2, 3, 5, 10] as const;
+
+// PLACEHOLDER: fixed jackpot prize as an integer multiple of the bet. The game math owner must
+// supply the final value; the RTP simulation (STORY-086) validates it.
+export const JACKPOT_MULTIPLE = 1000;
