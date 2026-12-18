@@ -52,6 +52,9 @@ export const REEL_STRIPS: readonly (readonly Symbol[])[] = Array.from({ length: 
   ...PLACEHOLDER_STRIP,
 ]);
 
+/** The game math owner flips this to 'final' when supplying final strips and paytable. */
+export const GAME_MATH_STATUS: 'placeholder' | 'final' = 'placeholder';
+
 export const TOP_PAYING_SYMBOL: RegularSymbol = 'S1';
 
 export const ALLOWED_BETS = [1, 2, 3, 5, 10] as const;
