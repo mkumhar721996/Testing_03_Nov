@@ -102,7 +102,7 @@ export function TripItineraryPage({ id, api }: { id: string; api?: TripsApi }) {
 
       {total === 0 ? (
         <div className="empty-state">
-          <h3>No activities planned yet</h3>
+          <h2>No activities planned yet</h2>
           <p className="text-muted">Add the first thing you want to do on this trip.</p>
           <button type="button" className="btn btn-primary" onClick={() => setDialogOpen(true)}>
             Add an activity
