@@ -32,6 +32,14 @@ export const PAYTABLE_MILLI: Record<RegularSymbol, Record<3 | 4 | 5, number>> = 
   S10: { 3: 50, 4: 500, 5: 2500 },
 };
 
+// PLACEHOLDER: scatter pay in thousandths of the TOTAL bet, for 3, 4 or 5 scatters anywhere on the
+// grid. The game math owner must supply the final values.
+export const SCATTER_PAYTABLE_MILLI: Record<3 | 4 | 5, number> = {
+  3: 2000,
+  4: 10000,
+  5: 50000,
+};
+
 // PLACEHOLDER: one weighted strip per reel (a symbol's weight is how often it appears). The game
 // math owner must supply final strips validated against the 96% RTP target.
 const PLACEHOLDER_STRIP: Symbol[] = [

@@ -8,7 +8,9 @@ import { HealthController } from './health/health.controller';
 import { BalanceController } from './player/balance.controller';
 import { PgPlayerRepository } from './player/pg-player.repository';
 import { PLAYER_REPOSITORY } from './player/player.repository';
+import { BET_LIMITS_REPOSITORY } from './spin/bet-limits.repository';
 import { PLACEHOLDER_JACKPOT_POLICY } from './spin/jackpot.handoff';
+import { PgBetLimitsRepository } from './spin/pg-bet-limits.repository';
 import { PgSpinRepository } from './spin/pg-spin.repository';
 import { generateGrid } from './spin/reel.generator';
 import { SpinController } from './spin/spin.controller';
@@ -57,6 +59,15 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
       },
     },
     SpinService,
+    {
+      provide: BET_LIMITS_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to read bet limits');
+        }
+        return new PgBetLimitsRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     {
       provide: SPIN_REPOSITORY,
       useFactory: () => {

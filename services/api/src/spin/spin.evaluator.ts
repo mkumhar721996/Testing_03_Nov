@@ -1,6 +1,7 @@
 import {
   PAYLINES,
   PAYTABLE_MILLI,
+  SCATTER_PAYTABLE_MILLI,
   TOP_PAYING_SYMBOL,
   type Grid,
   type RegularSymbol,
@@ -8,15 +9,25 @@ import {
 } from './spin.constants';
 
 export interface PaylineWin {
+  /** 1-based payline number (1..10). */
   payline: number;
   symbol: RegularSymbol;
   count: 3 | 4 | 5;
   win: number;
+  /** `[row, reel]` cells of the winning run. */
+  positions: [number, number][];
+}
+
+export interface ScatterWin {
+  count: 3 | 4 | 5;
+  win: number;
+  positions: [number, number][];
 }
 
 export interface SpinResult {
   stakePerLine: number;
   wins: PaylineWin[];
+  scatterWin: ScatterWin | null;
   totalWin: number;
 }
 
@@ -53,18 +64,45 @@ function evaluateLine(line: Symbol[], stakeCents: number) {
   return best;
 }
 
+/** Scatters pay anywhere on the grid, as a multiple of the total bet. */
+function evaluateScatter(grid: Grid, bet: number): ScatterWin | null {
+  const positions: [number, number][] = [];
+  grid.forEach((cells, row) =>
+    cells.forEach((symbol, reel) => {
+      if (symbol === 'SCATTER') positions.push([row, reel]);
+    }),
+  );
+  if (positions.length < 3) return null;
+  const count = Math.min(positions.length, 5) as 3 | 4 | 5;
+  return { count, win: (bet * SCATTER_PAYTABLE_MILLI[count]) / 1000, positions };
+}
+
 export function evaluateSpin(grid: Grid, bet: number): SpinResult {
   const stakeCents = Math.round((bet * 100) / LINE_COUNT);
   const wins: PaylineWin[] = [];
   let totalExact = 0;
 
-  PAYLINES.forEach((rows, payline) => {
+  PAYLINES.forEach((rows, index) => {
     const line = rows.map((row, reel) => grid[row][reel]);
     const hit = evaluateLine(line, stakeCents);
     if (!hit) return;
     totalExact += hit.exact;
-    wins.push({ payline, symbol: hit.symbol, count: hit.count, win: hit.exact / MILLI_CENTS_PER_UNIT });
+    wins.push({
+      payline: index + 1,
+      symbol: hit.symbol,
+      count: hit.count,
+      win: hit.exact / MILLI_CENTS_PER_UNIT,
+      positions: rows.slice(0, hit.count).map((row, reel): [number, number] => [row, reel]),
+    });
   });
 
-  return { stakePerLine: stakeCents / 100, wins, totalWin: roundHalfUpCents(totalExact) };
+  const scatterWin = evaluateScatter(grid, bet);
+  if (scatterWin) totalExact += Math.round(scatterWin.win * MILLI_CENTS_PER_UNIT);
+
+  return {
+    stakePerLine: stakeCents / 100,
+    wins,
+    scatterWin,
+    totalWin: roundHalfUpCents(totalExact),
+  };
 }
