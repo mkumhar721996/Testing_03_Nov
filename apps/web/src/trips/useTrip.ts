@@ -7,12 +7,14 @@ export function useTrip(id: string, api: TripsApi = tripsApi) {
   const [error, setError] = useState(false)
 
   /** Loads the trip; with `keepOnError` a failed refetch leaves the itinerary already on screen untouched. */
-  const load = useCallback(async (keepOnError = false) => {
+  const load = useCallback(async (keepOnError = false): Promise<boolean> => {
     try {
       setTrip(await api.fetchTrip(id))
       setError(false)
+      return true
     } catch {
       if (!keepOnError) setError(true)
+      return false
     } finally {
       setLoading(false)
     }
@@ -25,7 +27,7 @@ export function useTrip(id: string, api: TripsApi = tripsApi) {
   /** Saves one activity and refetches the trip; a failed save rethrows so the dialog can stay open. */
   async function add(input: NewActivityInput) {
     await api.addActivity(id, input)
-    await load(true)
+    return load(true)
   }
 
   function retry() {

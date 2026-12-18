@@ -1,5 +1,5 @@
 import './trips.css'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AddActivityDialog } from './AddActivityDialog'
 import type { ActivityKind, TripsApi } from './tripsApi'
 import { useTrip } from './useTrip'
@@ -30,6 +30,12 @@ export function TripItineraryPage({ id, api }: { id: string; api?: TripsApi }) {
   const [filter, setFilter] = useState<Filter['id']>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
   if (loading) {
     return (
@@ -72,7 +78,6 @@ export function TripItineraryPage({ id, api }: { id: string; api?: TripsApi }) {
     } catch {
       setToast('Could not copy the link')
     }
-    window.setTimeout(() => setToast(null), 4000)
   }
 
   return (
@@ -158,8 +163,9 @@ export function TripItineraryPage({ id, api }: { id: string; api?: TripsApi }) {
           days={trip.days}
           onCancel={() => setDialogOpen(false)}
           onSubmit={async (input) => {
-            await add(input)
+            const refreshed = await add(input)
             setDialogOpen(false)
+            if (!refreshed) setToast('Saved, but the itinerary could not be refreshed')
           }}
         />
       )}
