@@ -13,6 +13,7 @@
     "start:dev": "nest start --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "sim:rtp": "tsc -p tsconfig.build.json && node dist/spin/rtp.cli.js",
     "e2e": "playwright test",
     "devloop": "pnpm typecheck && pnpm test"
   },

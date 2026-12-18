@@ -5,7 +5,8 @@ import { validateBet } from './bet.validator';
 import { JackpotPolicy } from './jackpot.handoff';
 import type { RandomInt } from './reel.generator';
 import type { Grid } from './spin.constants';
-import { evaluateSpin, type SpinResult } from './spin.evaluator';
+import type { SpinResult } from './spin.evaluator';
+import { resolveSpin } from './spin.resolver';
 import type { SpinRepository } from './spin.repository';
 
 export const SPIN_REPOSITORY = 'SPIN_REPOSITORY';
@@ -35,10 +36,7 @@ export class SpinService {
     const check = validateBet(bet, balance);
     if (!check.ok) throw new BadRequestException(check.message);
 
-    const grid = this.generate();
-    const handoff = this.policy.decide(grid, bet);
-    // Evaluated once so the stored win and the returned win cannot differ.
-    const evaluation = evaluateSpin(grid, bet);
+    const { grid, handoff, evaluation } = resolveSpin(this.generate(), bet, this.policy);
     await this.repo.saveWithJackpot(
       {
         id: randomUUID(),
