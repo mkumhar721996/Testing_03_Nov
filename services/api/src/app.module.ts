@@ -16,6 +16,10 @@ import { AdminGuard } from './technicians/admin.guard';
 import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
 import { TechniciansController } from './technicians/technicians.controller';
+import { PgTripRepository } from './trips/pg-trip.repository';
+import { TRIP_REPOSITORY } from './trips/trip.repository';
+import { TripsController } from './trips/trips.controller';
+import { TripsService } from './trips/trips.service';
 import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './spin/spin.service';
 
 @Module({
@@ -25,9 +29,20 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    TripsController,
   ],
   providers: [
     AdminGuard,
+    TripsService,
+    {
+      provide: TRIP_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold trips');
+        }
+        return new PgTripRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     CapacityService,
     {
       provide: CAPACITY_REPOSITORY,
