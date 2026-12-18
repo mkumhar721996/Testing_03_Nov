@@ -1,0 +1,11 @@
+/* Trip itinerary layout; tokens only. */
+.trip-page { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); max-width: var(--content-max-width); margin: 0 auto; }
+.page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.trip-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.days-scroll { overflow-x: auto; }
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--grid-min-column), 1fr); gap: var(--space-3); }
+.kanban-col, .day-col { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--color-bg-muted); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); }
+.col-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.activity { display: flex; flex-direction: column; gap: var(--space-1); border-radius: var(--radius-md); }
+.activity-meta { display: flex; align-items: center; gap: var(--space-2); color: var(--color-fg-muted); font-family: var(--font-family-mono); }
+.skeleton-card { min-height: calc(var(--space-4) * 3); border-radius: var(--radius-md); }

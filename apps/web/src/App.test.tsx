@@ -33,6 +33,19 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Book appointment' })).toBeVisible()
   })
 
+  it('routes #/trips/<id> to the Trip itinerary page', async () => {
+    window.location.hash = '#/trips/t1'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ id: 't1', name: 'Lisbon and Porto', startDate: '2026-05-12', endDate: '2026-05-12', days: [] }),
+      }),
+    )
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Lisbon and Porto' })).toBeInTheDocument()
+  })
+
   it('has no bet control on the dashboard', () => {
     render(<App />)
     expect(screen.queryByRole('group', { name: 'Bet' })).not.toBeInTheDocument()
