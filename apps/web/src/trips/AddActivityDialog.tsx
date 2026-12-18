@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { handleDialogKeys } from '../api/dialogKeys'
 import type { ActivityKind, NewActivityInput, TripDay } from './tripsApi'
 
 const KINDS: ActivityKind[] = ['Sight', 'Food', 'Transport', 'Stay', 'Flight']
@@ -27,22 +28,6 @@ export function AddActivityDialog({ days, onCancel, onSubmit }: Props) {
     return () => opener?.focus()
   }, [])
 
-  function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
-    if (e.key === 'Escape') return onCancel()
-    if (e.key !== 'Tab') return
-    const items = formRef.current?.querySelectorAll<HTMLElement>('input, select, button:not([disabled])')
-    if (!items?.length) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) {
@@ -70,7 +55,7 @@ export function AddActivityDialog({ days, onCancel, onSubmit }: Props) {
         aria-modal="true"
         aria-labelledby="add-activity-title"
         onSubmit={submit}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => handleDialogKeys(e, formRef.current, onCancel)}
         noValidate
       >
         <h2 id="add-activity-title">Add activity</h2>

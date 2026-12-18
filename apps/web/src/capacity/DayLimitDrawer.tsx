@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { FOCUSABLE, handleDialogKeys } from '../api/dialogKeys'
 import type { CapacityApi, DayBooking, DaySlots } from './capacityApi'
 
 const MAX_LIMIT = 200
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href]'
 
 interface DayLimitDrawerProps {
   api: CapacityApi
@@ -69,24 +69,7 @@ export function DayLimitDrawer({ api, days, initialDay, initialLimit, onSave, on
     }
   }, [api, day])
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      onClose()
-      return
-    }
-    if (e.key !== 'Tab') return
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
-    if (!items.length) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
+  const onKeyDown = (e: KeyboardEvent) => handleDialogKeys(e, ref.current, onClose)
 
   const typed = parseLimit(text)
   const belowBookings = typed !== null && typed < bookings.length
