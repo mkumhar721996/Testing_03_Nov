@@ -66,8 +66,12 @@ export function TripItineraryPage({ id, api }: { id: string; api?: TripsApi }) {
   const visible = trip.days.reduce((n, d) => n + d.activities.filter((a) => matches(a.kind)).length, 0)
 
   async function share() {
-    await navigator.clipboard.writeText(window.location.href)
-    setToast(`Link to ${trip!.name} copied`)
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setToast(`Link to ${trip!.name} copied`)
+    } catch {
+      setToast('Could not copy the link')
+    }
     window.setTimeout(() => setToast(null), 4000)
   }
 
