@@ -1,0 +1,27 @@
+{
+  "seed": 20260101,
+  "spins": 10000000,
+  "bet": 10,
+  "totalStaked": 100000000,
+  "totalReturned": 2772037.95,
+  "returnPct": 2.77203795,
+  "byComponent": {
+    "base": 2.77203795,
+    "freeGames": 0,
+    "jackpot": 0
+  },
+  "counts": {
+    "baseWinSpins": 662752,
+    "freeGameTriggers": 0,
+    "jackpotHits": 0
+  },
+  "withinTarget": false,
+  "valid": false,
+  "invalidReasons": [
+    "game math is placeholder",
+    "free games not implemented",
+    "jackpot not implemented"
+  ],
+  "signedOff": false,
+  "generatedAt": "2026-12-18T02:41:53.305Z"
+}
