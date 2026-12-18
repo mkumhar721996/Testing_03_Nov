@@ -4,10 +4,12 @@ import { SIGNOFF_SPINS, simulateRtp } from './rtp.simulator';
 
 const DEFAULT_SEED = 20260101;
 
-const report = simulateRtp({
-  spins: SIGNOFF_SPINS,
-  seed: Number(process.env.RTP_SEED ?? DEFAULT_SEED),
-});
+const seed = Number(process.env.RTP_SEED ?? DEFAULT_SEED);
+if (process.env.RTP_SEED === '' || !Number.isInteger(seed)) {
+  console.error(`RTP_SEED must be an integer, got "${process.env.RTP_SEED}"`);
+  process.exit(1);
+}
+const report = simulateRtp({ spins: SIGNOFF_SPINS, seed });
 const text = JSON.stringify(report, null, 2);
 console.log(text);
 writeFileSync(resolve(__dirname, '../../rtp-report.json'), `${text}\n`);

@@ -60,6 +60,9 @@ export function simulateRtp(opts: {
   policy?: JackpotPolicy;
 }): RtpReport {
   const { spins, seed, bet = DEFAULT_BET, policy = PLACEHOLDER_JACKPOT_POLICY } = opts;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new RangeError(`seed must be an integer in [0, 2^32): ${seed}`);
+  }
   const randomInt = seededRandomInt(seed);
   // Integer cents, so millions of additions cannot drift.
   let baseCents = 0;

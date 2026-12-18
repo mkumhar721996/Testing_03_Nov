@@ -18,4 +18,16 @@ describe('seededRandomInt', () => {
     const a = seededRandomInt(9);
     expect(Array.from({ length: 1000 }, () => a(7)).every((n) => Number.isInteger(n) && n >= 0 && n < 7)).toBe(true);
   });
+
+  it('draws each value of a small range about equally often', () => {
+    const a = seededRandomInt(123);
+    const max = 6;
+    const n = 60_000;
+    const counts = Array(max).fill(0);
+    for (let i = 0; i < n; i++) counts[a(max)]++;
+    const expected = n / max;
+    const chi2 = counts.reduce((sum, c) => sum + (c - expected) ** 2 / expected, 0);
+    // 5 degrees of freedom: 20.5 is the 0.1% critical value.
+    expect(chi2).toBeLessThan(20.5);
+  });
 });

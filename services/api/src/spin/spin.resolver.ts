@@ -17,7 +17,7 @@ export interface ResolvedSpin {
 }
 
 /** What the resolver really implements today; STORY-084/085 flip these to true. */
-export const RESOLVER_COMPONENTS: { base: boolean; freeGames: boolean; jackpot: boolean } = {
+export const RESOLVER_COMPONENTS: Readonly<{ base: boolean; freeGames: boolean; jackpot: boolean }> = {
   base: true,
   freeGames: false,
   jackpot: false,
