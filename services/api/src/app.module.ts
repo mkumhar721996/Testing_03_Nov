@@ -4,6 +4,10 @@ import { CapacityController } from './capacity/capacity.controller';
 import { CAPACITY_REPOSITORY } from './capacity/capacity.repository';
 import { CapacityService } from './capacity/capacity.service';
 import { PgCapacityRepository } from './capacity/pg-capacity.repository';
+import { ACTIVITY_REPORT_REPOSITORY } from './reports/activity-report.repository';
+import { ActivityReportController } from './reports/activity-report.controller';
+import { ActivityReportService } from './reports/activity-report.service';
+import { PgActivityReportRepository } from './reports/pg-activity-report.repository';
 import { HealthController } from './health/health.controller';
 import { BalanceController } from './player/balance.controller';
 import { PgPlayerRepository } from './player/pg-player.repository';
@@ -25,8 +29,19 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    ActivityReportController,
   ],
   providers: [
+    ActivityReportService,
+    {
+      provide: ACTIVITY_REPORT_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to report activity');
+        }
+        return new PgActivityReportRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     AdminGuard,
     CapacityService,
     {
