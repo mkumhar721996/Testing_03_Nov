@@ -13,4 +13,12 @@ export class PgPlayerRepository implements PlayerRepository {
     );
     return rows.length ? Number(rows[0].balance) : STARTING_BALANCE;
   }
+
+  async getOperatorId(playerId: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ operator_id: string | null }>(
+      'SELECT operator_id FROM players WHERE id = $1',
+      [playerId],
+    );
+    return rows[0]?.operator_id ?? null;
+  }
 }

@@ -18,6 +18,7 @@ describe.skipIf(!url)('PgPlayerRepository (set TEST_DATABASE_URL to run)', () =>
     await pool.query(migration('001_spin_records.sql'));
     await pool.query(migration('002_spin_total_win.sql'));
     await pool.query(migration('003_players.sql'));
+    await pool.query(migration('006_operators.sql'));
     repo = new PgPlayerRepository(pool);
   });
 
@@ -37,5 +38,18 @@ describe.skipIf(!url)('PgPlayerRepository (set TEST_DATABASE_URL to run)', () =>
     await pool.query('INSERT INTO players (id, balance) VALUES ($1, 37)', [id]);
     expect(await repo.getBalance(id)).toBe(37);
     expect(await repo.getBalance(id)).toBe(37);
+  });
+
+  it('returns the operator id of a player, and null when there is none', async () => {
+    const opId = `op-${randomUUID()}`;
+    await pool.query('INSERT INTO operators (id) VALUES ($1)', [opId]);
+    const withOp = randomUUID();
+    const without = randomUUID();
+    await pool.query('INSERT INTO players (id, balance, operator_id) VALUES ($1, 10, $2)', [withOp, opId]);
+    await pool.query('INSERT INTO players (id, balance) VALUES ($1, 10)', [without]);
+    expect(await repo.getOperatorId(withOp)).toBe(opId);
+    expect(await repo.getOperatorId(without)).toBeNull();
+    expect(await repo.getBalance(without)).toBe(10);
+    expect(await repo.getOperatorId(randomUUID())).toBeNull();
   });
 });
