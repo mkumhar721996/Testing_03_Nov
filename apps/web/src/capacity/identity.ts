@@ -5,5 +5,6 @@ export function identityHeaders(): Record<string, string> {
   return {
     'x-user-id': localStorage.getItem('userId') ?? '',
     'x-user-role': localStorage.getItem('userRole') ?? '',
+    'x-operator-id': localStorage.getItem('operatorId') ?? '',
   }
 }

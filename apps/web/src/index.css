@@ -13,6 +13,17 @@
 .app-nav a:hover { background: var(--color-border); }
 .app-nav a[aria-current="page"] { background: var(--color-info-bg); color: var(--color-info); }
 .app-main { flex: 1; min-width: 0; padding: var(--space-3); max-width: var(--content-max-width); width: 100%; margin: 0 auto; }
+/* Activity report: form row, figure cards and the status line under them. */
+.page-head p { color: var(--color-fg-muted); margin: var(--space-1) 0 0; }
+.foot { color: var(--color-fg-muted); font-size: var(--font-size-sm); margin-top: var(--space-2); }
+.range-form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
+.range-form .field { min-width: 180px; }
+.range-form .btn-primary { margin-top: var(--space-4); }
+.figure { display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+.figure dt { color: var(--color-fg-muted); font-size: var(--font-size-sm); }
+.figure dd { margin: 0; }
+.figure .value { font-size: var(--font-size-xl); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; }
+.figure .hint { font-size: var(--font-size-sm); color: var(--color-fg-muted); }
 @media (min-width: 768px) {
   .app-header { display: none; }
   .app-body { flex-direction: row; }
