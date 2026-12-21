@@ -33,6 +33,12 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Book appointment' })).toBeVisible()
   })
 
+  it('opens the Spin history screen on its route', async () => {
+    window.location.hash = '#/reports/spin-history'
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Spin history' })).toBeVisible()
+  })
+
   it('has no bet control on the dashboard', () => {
     render(<App />)
     expect(screen.queryByRole('group', { name: 'Bet' })).not.toBeInTheDocument()
