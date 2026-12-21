@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import type { PlayerRepository } from '../player/player.repository';
+import type { AlertService } from '../alerts/alert.service';
 import type { Grid } from './spin.constants';
 import { SpinController } from './spin.controller';
 import { SpinService } from './spin.service';
@@ -11,7 +11,7 @@ const STUB: Grid = [0, 1, 2].map(() => ['S2', 'S3', 'S4', 'S5', 'S6']) as Grid;
 function controller(balance = 100) {
   const repo = { saveWithJackpot: async () => undefined, findByPlayer: async () => [] };
   const policy = { decide: () => ({ pool: 'p', contribution: 0, trigger: false }) };
-  return new SpinController(new SpinService(repo, policy, () => STUB, { getBalance: async () => balance } as PlayerRepository));
+  return new SpinController(new SpinService(repo, policy, () => STUB, { getBalance: async () => balance, getOperatorId: async () => null }, { jackpotHit: () => undefined } as unknown as AlertService));
 }
 
 describe('SpinController', () => {

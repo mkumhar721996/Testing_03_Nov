@@ -8,6 +8,7 @@ import type { PlayerRepository } from './player.repository';
 function fakeRepo(stored: Record<string, number> = {}): PlayerRepository {
   return {
     getBalance: async (id) => stored[id] ?? STARTING_BALANCE,
+    getOperatorId: async () => null,
   };
 }
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { ALERT_SERVICE, type AlertService } from '../alerts/alert.service';
 import { PLAYER_REPOSITORY, type PlayerRepository } from '../player/player.repository';
 import { validateBet } from './bet.validator';
 import { JackpotPolicy } from './jackpot.handoff';
@@ -26,6 +27,7 @@ export class SpinService {
     @Inject(JACKPOT_POLICY) private readonly policy: JackpotPolicy,
     @Inject(GRID_GENERATOR) private readonly generate: (randomInt?: RandomInt) => Grid,
     @Inject(PLAYER_REPOSITORY) private readonly players: PlayerRepository,
+    @Inject(ALERT_SERVICE) private readonly alerts: AlertService,
   ) {}
 
   /** The grid is generated here only; no client input can reach it. */
@@ -51,6 +53,15 @@ export class SpinService {
       },
       handoff,
     );
+    if (handoff.trigger) {
+      let operatorId: string | null = null;
+      try {
+        operatorId = await this.players.getOperatorId(playerId);
+      } catch {
+        // No operator means the alert is skipped and logged by AlertService; the spin still completes.
+      }
+      this.alerts.jackpotHit({ operatorId, playerId, win: evaluation.totalWin });
+    }
     return { grid, bet, evaluation, jackpotTrigger: handoff.trigger };
   }
 }

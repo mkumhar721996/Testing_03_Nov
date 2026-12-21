@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 import { Pool } from 'pg';
+import { CHAT_SENDER, EMAIL_SENDER, OPERATOR_ALERT_DESTINATIONS } from './alerts/alert.ports';
+import { ALERT_SERVICE, AlertService } from './alerts/alert.service';
+import { LogOnlyChatSender, LogOnlyEmailSender } from './alerts/log-only.senders';
+import { PgOperatorAlertDestinations } from './alerts/pg-operator-alert-destinations';
 import { CapacityController } from './capacity/capacity.controller';
 import { CAPACITY_REPOSITORY } from './capacity/capacity.repository';
 import { CapacityService } from './capacity/capacity.service';
@@ -57,6 +61,18 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
       },
     },
     SpinService,
+    { provide: ALERT_SERVICE, useClass: AlertService },
+    { provide: EMAIL_SENDER, useClass: LogOnlyEmailSender },
+    { provide: CHAT_SENDER, useClass: LogOnlyChatSender },
+    {
+      provide: OPERATOR_ALERT_DESTINATIONS,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to look up operator alert destinations');
+        }
+        return new PgOperatorAlertDestinations(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     {
       provide: SPIN_REPOSITORY,
       useFactory: () => {
