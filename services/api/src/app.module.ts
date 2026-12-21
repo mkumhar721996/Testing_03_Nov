@@ -12,6 +12,8 @@ import { PLACEHOLDER_JACKPOT_POLICY } from './spin/jackpot.handoff';
 import { PgSpinRepository } from './spin/pg-spin.repository';
 import { generateGrid } from './spin/reel.generator';
 import { SpinController } from './spin/spin.controller';
+import { SpinHistoryController } from './spin/spin-history.controller';
+import { SpinHistoryService } from './spin/spin-history.service';
 import { AdminGuard } from './technicians/admin.guard';
 import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
@@ -25,6 +27,7 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    SpinHistoryController,
   ],
   providers: [
     AdminGuard,
@@ -57,6 +60,7 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
       },
     },
     SpinService,
+    SpinHistoryService,
     {
       provide: SPIN_REPOSITORY,
       useFactory: () => {
