@@ -11,6 +11,7 @@ import { PLAYER_REPOSITORY } from './player/player.repository';
 import { PLACEHOLDER_JACKPOT_POLICY } from './spin/jackpot.handoff';
 import { PgSpinRepository } from './spin/pg-spin.repository';
 import { generateGrid } from './spin/reel.generator';
+import { RoundsController } from './spin/rounds.controller';
 import { SpinController } from './spin/spin.controller';
 import { AdminGuard } from './technicians/admin.guard';
 import { PgTechnicianRepository } from './technicians/pg-technician.repository';
@@ -22,6 +23,7 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
   controllers: [
     HealthController,
     SpinController,
+    RoundsController,
     BalanceController,
     CapacityController,
     TechniciansController,

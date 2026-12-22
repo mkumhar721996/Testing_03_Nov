@@ -38,6 +38,14 @@ describe('App', () => {
     expect(screen.queryByRole('group', { name: 'Bet' })).not.toBeInTheDocument()
   })
 
+  it('opens the recent rounds page at #/slot/history', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ rounds: [] }) }))
+    window.location.hash = '#/slot/history'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Recent rounds' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No rounds yet' })).toBeVisible()
+  })
+
   it('opens the technicians list at #/technicians and a profile at #/technicians/<id>', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }))
     window.location.hash = '#/technicians'

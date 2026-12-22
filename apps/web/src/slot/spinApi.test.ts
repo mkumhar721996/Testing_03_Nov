@@ -17,6 +17,7 @@ describe('spinApi', () => {
       '/spin',
       expect.objectContaining({
         method: 'POST',
+        keepalive: true,
         body: JSON.stringify({ bet: 1 }),
         headers: expect.objectContaining({ 'x-guest-id': guestId }),
       }),

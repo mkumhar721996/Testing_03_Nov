@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SlotCapacityPage } from './capacity/SlotCapacityPage'
 import { DashboardPage } from './dashboard/DashboardPage'
+import { RoundHistoryPage } from './rounds/RoundHistoryPage'
 import { SlotGamePage } from './slot/SlotGamePage'
 import { TechnicianProfilePage } from './technicians/TechnicianProfilePage'
 import { TechniciansPage } from './technicians/TechniciansPage'
@@ -8,6 +9,7 @@ import { TechniciansPage } from './technicians/TechniciansPage'
 const ADD_READING = '#/readings/new'
 const BOOK_APPOINTMENT = '#/appointments/new'
 const SLOT_GAME = '#/slot'
+const ROUND_HISTORY = '#/slot/history'
 const TECHNICIANS = '#/technicians'
 const SLOT_CAPACITY = '#/settings/slot-capacity'
 
@@ -30,7 +32,8 @@ const landings: Record<string, string> = {
 export default function App() {
   const route = useRoute()
   if (route === SLOT_GAME) return <SlotGamePage />
-  if (route === TECHNICIANS) return <TechniciansPage />
+  if (route === ROUND_HISTORY) return <RoundHistoryPage />
+  if (route === TECHNICIANS)return <TechniciansPage />
   if (route.startsWith(`${TECHNICIANS}/`)) {
     const id = decodeURIComponent(route.slice(TECHNICIANS.length + 1))
     return <TechnicianProfilePage key={id} id={id} />

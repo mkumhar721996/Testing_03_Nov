@@ -20,6 +20,9 @@ class MemoryRepo implements SpinRepository {
   async findByPlayer(playerId: string) {
     return this.saved.filter((r) => r.playerId === playerId);
   }
+  async findRecentByPlayer(playerId: string, limit: number) {
+    return (await this.findByPlayer(playerId)).reverse().slice(0, limit);
+  }
 }
 
 function setup({ trigger = false, balance = 100 } = {}) {
@@ -51,6 +54,12 @@ describe('SpinService', () => {
     const [rec] = await repo.findByPlayer('guest-1');
     expect(rec).toMatchObject({ playerId: 'guest-1', bet: 5, grid: out.grid });
     expect(rec.spunAt).toBeInstanceOf(Date);
+  });
+
+  it('stores the balance after the round: balance - bet + win (round history AC1, AC3)', async () => {
+    const { service, repo } = setup({ balance: 100 });
+    const out = await service.spin('guest-1', 5);
+    expect(repo.saved[0].balanceAfter).toBe(100 - 5 + out.evaluation.totalWin);
   });
 
   it('stores bet, grid and total win (AC11)', async () => {

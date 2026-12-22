@@ -19,6 +19,8 @@ export interface SpinOutcome {
   jackpotTrigger: boolean;
 }
 
+const roundCents = (n: number) => Math.round(n * 100) / 100;
+
 @Injectable()
 export class SpinService {
   constructor(
@@ -46,6 +48,7 @@ export class SpinService {
         bet,
         grid,
         totalWin: evaluation.totalWin,
+        balanceAfter: roundCents(balance - bet + evaluation.totalWin),
         jackpotTrigger: handoff.trigger,
         spunAt: new Date(),
       },

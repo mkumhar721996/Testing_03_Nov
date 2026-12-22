@@ -19,6 +19,8 @@ export async function postSpin(bet: number, guestId: string, signal?: AbortSigna
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-guest-id': guestId },
     body: JSON.stringify({ bet }),
+    // A round in flight when the page closes or refreshes still reaches the server and is recorded.
+    keepalive: true,
     signal,
   })
   if (res.status === 400) {
