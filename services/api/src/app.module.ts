@@ -17,12 +17,17 @@ import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
 import { TechniciansController } from './technicians/technicians.controller';
 import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './spin/spin.service';
+import { GuestSessionController } from './wallet/guest-session.controller';
+import { PgWalletRepository } from './wallet/pg-wallet.repository';
+import { WALLET_REPOSITORY } from './wallet/wallet.repository';
+import { CLOCK, WalletService } from './wallet/wallet.service';
 
 @Module({
   controllers: [
     HealthController,
     SpinController,
     BalanceController,
+    GuestSessionController,
     CapacityController,
     TechniciansController,
   ],
@@ -54,6 +59,17 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
           throw new Error('DATABASE_URL is required to hold player balances');
         }
         return new PgPlayerRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
+    WalletService,
+    { provide: CLOCK, useValue: () => new Date() },
+    {
+      provide: WALLET_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold guest wallets');
+        }
+        return new PgWalletRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
       },
     },
     SpinService,

@@ -57,6 +57,15 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Wheels Go round Tiger' })).toBeInTheDocument()
   })
 
+  it('opens a guest session for the operator at #/play/<slug>', async () => {
+    window.location.hash = '#/play/acme%20co'
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/guest-sessions$/), expect.anything()))
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ operator: 'acme co' })
+  })
+
   it('opens the slot capacity screen at #/settings/slot-capacity', async () => {
     window.location.hash = '#/settings/slot-capacity'
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})))
