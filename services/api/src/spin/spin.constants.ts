@@ -55,3 +55,6 @@ export const REEL_STRIPS: readonly (readonly Symbol[])[] = Array.from({ length: 
 export const TOP_PAYING_SYMBOL: RegularSymbol = 'S1';
 
 export const ALLOWED_BETS = [1, 2, 3, 5, 10] as const;
+
+export const MIN_BET = 1;
+export const MAX_BET = 500;

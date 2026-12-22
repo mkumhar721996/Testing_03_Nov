@@ -6,7 +6,7 @@ import { JackpotPolicy } from './jackpot.handoff';
 import type { RandomInt } from './reel.generator';
 import type { Grid } from './spin.constants';
 import { evaluateSpin, type SpinResult } from './spin.evaluator';
-import type { SpinRepository } from './spin.repository';
+import { InsufficientBalanceError, type SpinRepository } from './spin.repository';
 
 export const SPIN_REPOSITORY = 'SPIN_REPOSITORY';
 export const JACKPOT_POLICY = 'JACKPOT_POLICY';
@@ -17,6 +17,8 @@ export interface SpinOutcome {
   bet: number;
   evaluation: SpinResult;
   jackpotTrigger: boolean;
+  /** The player's balance after this round's stake and win. */
+  balance: number;
 }
 
 @Injectable()
@@ -30,7 +32,6 @@ export class SpinService {
 
   /** The grid is generated here only; no client input can reach it. */
   async spin(playerId: string, bet: number): Promise<SpinOutcome> {
-    // Read only: the debit belongs to the wallet story.
     const balance = await this.players.getBalance(playerId);
     const check = validateBet(bet, balance);
     if (!check.ok) throw new BadRequestException(check.message);
@@ -39,18 +40,26 @@ export class SpinService {
     const handoff = this.policy.decide(grid, bet);
     // Evaluated once so the stored win and the returned win cannot differ.
     const evaluation = evaluateSpin(grid, bet);
-    await this.repo.saveWithJackpot(
-      {
-        id: randomUUID(),
-        playerId,
-        bet,
-        grid,
-        totalWin: evaluation.totalWin,
-        jackpotTrigger: handoff.trigger,
-        spunAt: new Date(),
-      },
-      handoff,
-    );
-    return { grid, bet, evaluation, jackpotTrigger: handoff.trigger };
+    try {
+      // One transaction stores the round and settles the stake and win.
+      await this.repo.saveWithJackpot(
+        {
+          id: randomUUID(),
+          playerId,
+          bet,
+          grid,
+          totalWin: evaluation.totalWin,
+          jackpotTrigger: handoff.trigger,
+          spunAt: new Date(),
+        },
+        handoff,
+      );
+    } catch (err) {
+      // The balance fell between the check above and the write.
+      if (err instanceof InsufficientBalanceError) throw new BadRequestException(err.message);
+      throw err;
+    }
+    const settled = await this.players.getBalance(playerId);
+    return { grid, bet, evaluation, jackpotTrigger: handoff.trigger, balance: settled };
   }
 }

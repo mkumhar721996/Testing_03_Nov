@@ -13,6 +13,11 @@ describe('BetControl', () => {
     expect(group.children[1]).toContainElement(screen.getByLabelText('Bet', { selector: 'output' }))
   })
 
+  it('is a fixed-step control with no free-entry field (AC4)', () => {
+    const { container } = render(<BetControl {...base} />)
+    expect(container.querySelector('input')).toBeNull()
+  })
+
   it('calls the handlers on press (AC5, AC6)', () => {
     const onDecrease = vi.fn()
     const onIncrease = vi.fn()

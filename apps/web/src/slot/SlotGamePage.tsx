@@ -1,3 +1,5 @@
+import { fetchBalance } from '../balance/playerBalance'
+import { useBalance } from '../balance/useBalance'
 import { BetControl } from '../components/BetControl'
 import { ReelGrid } from './ReelGrid'
 import { TopBar } from './TopBar'
@@ -8,11 +10,43 @@ const GAME_NAME = 'Wheels Go round Tiger'
 
 interface SlotGamePageProps {
   spin?: (bet: number, guestId: string) => Promise<SpinOutcome>
+  loadBalance?: (signal?: AbortSignal) => Promise<number>
   freeGamesActive?: boolean
 }
 
-export function SlotGamePage({ spin, freeGamesActive = false }: SlotGamePageProps) {
-  const game = useSlotGame(spin, { freeGamesActive })
+/** Starts from the balance the server holds, so a refresh shows the settled balance. */
+export function SlotGamePage({ spin, loadBalance = fetchBalance, freeGamesActive = false }: SlotGamePageProps) {
+  const { state, retry } = useBalance(loadBalance)
+
+  if (state.status === 'loading') {
+    return (
+      <div className="alert items-center m-[var(--space-3)]" role="status">
+        <span className="spinner" aria-hidden="true" />
+        Loading balance…
+      </div>
+    )
+  }
+  if (state.status === 'error') {
+    return (
+      <div className="alert alert-danger m-[var(--space-3)]" role="alert">
+        <p>We couldn't load your balance. Check your connection and try again.</p>
+        <button type="button" className="btn" onClick={retry}>
+          Retry
+        </button>
+      </div>
+    )
+  }
+  return <SlotGame spin={spin} startBalance={state.balance} freeGamesActive={freeGamesActive} />
+}
+
+interface SlotGameProps {
+  spin?: SlotGamePageProps['spin']
+  startBalance: number
+  freeGamesActive: boolean
+}
+
+function SlotGame({ spin, startBalance, freeGamesActive }: SlotGameProps) {
+  const game = useSlotGame(spin, { startBalance, freeGamesActive })
   const lowBalance = !game.spinning && game.balance < BET_STEPS[0]
 
   return (
