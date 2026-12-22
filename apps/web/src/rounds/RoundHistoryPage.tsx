@@ -85,11 +85,11 @@ export function RoundHistoryPage({ fetchRounds, onBack = goToGame }: RoundHistor
                   <td className="tabular-nums">{money(r.bet)}</td>
                   <td>
                     <span className={`badge ${r.result === 'win' ? 'badge-success' : ''}`}>
-                      {r.result === 'win' ? 'Win' : 'Loss'}
+                      {r.result === 'win' ? 'Win' : 'No win'}
                     </span>
                   </td>
                   <td className="tabular-nums">{money(r.win)}</td>
-                  <td className="tabular-nums">{r.balanceAfter === null ? 'Not recorded' : money(r.balanceAfter)}</td>
+                  <td className="tabular-nums">{r.balanceAfter === null ? '–' : money(r.balanceAfter)}</td>
                 </tr>
               ))}
             </tbody>

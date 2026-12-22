@@ -56,10 +56,11 @@ describe('SpinService', () => {
     expect(rec.spunAt).toBeInstanceOf(Date);
   });
 
-  it('stores the balance after the round: balance - bet + win (round history AC1, AC3)', async () => {
+  it('does not invent a balance after the round: it stays null until settlement persists one', async () => {
     const { service, repo } = setup({ balance: 100 });
-    const out = await service.spin('guest-1', 5);
-    expect(repo.saved[0].balanceAfter).toBe(100 - 5 + out.evaluation.totalWin);
+    await service.spin('guest-1', 5);
+    await service.spin('guest-1', 5);
+    expect(repo.saved.map((r) => r.balanceAfter)).toEqual([null, null]);
   });
 
   it('stores bet, grid and total win (AC11)', async () => {

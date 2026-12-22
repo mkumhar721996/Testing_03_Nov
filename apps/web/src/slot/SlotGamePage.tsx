@@ -29,6 +29,9 @@ export function SlotGamePage({ spin, freeGamesActive = false }: SlotGamePageProp
             <span className="badge">Free games: 0</span>
           )}
         </div>
+        <a href="#/slot/history" className="text-[length:var(--font-size-sm)] underline">
+          Recent rounds
+        </a>
         <div className="card stack">
           <ReelGrid grid={game.grid} spinning={game.spinning} />
           <div className="flex flex-wrap items-end justify-between gap-[var(--space-3)]">

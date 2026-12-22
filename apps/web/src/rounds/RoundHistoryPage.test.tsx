@@ -27,7 +27,7 @@ describe('RoundHistoryPage', () => {
     expect(within(body[0]).getByText('12.50')).toBeInTheDocument()
     expect(within(body[0]).getByText('107.50')).toBeInTheDocument()
     expect(within(body[0]).getByText('5.00')).toBeInTheDocument()
-    expect(within(body[1]).getByText('Loss')).toBeInTheDocument()
+    expect(within(body[1]).getByText('No win')).toBeInTheDocument()
     expect(within(body[1]).getByText('95.00')).toBeInTheDocument()
   })
 
@@ -52,9 +52,9 @@ describe('RoundHistoryPage', () => {
     expect(fetchRounds).toHaveBeenCalledTimes(2)
   })
 
-  it('marks a legacy round without a stored balance', async () => {
+  it('shows an en dash for a round without a stored balance', async () => {
     render(<RoundHistoryPage fetchRounds={async () => [round(0, { balanceAfter: null })]} />)
-    expect(await screen.findByText('Not recorded')).toBeInTheDocument()
+    expect(await screen.findByText('–')).toBeInTheDocument()
   })
 
   it('Back to game returns to the game', async () => {

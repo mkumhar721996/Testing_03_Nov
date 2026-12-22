@@ -22,6 +22,11 @@ describe('SlotGamePage', () => {
     expect(screen.getByRole('button', { name: 'Decrease bet' })).toBeDisabled()
   })
 
+  it('links to the recent rounds page', () => {
+    render(<SlotGamePage spin={vi.fn()} />)
+    expect(screen.getByRole('link', { name: 'Recent rounds' })).toHaveAttribute('href', '#/slot/history')
+  })
+
   it('locks both bet buttons during free games (AC7)', () => {
     render(<SlotGamePage spin={vi.fn()} freeGamesActive />)
     expect(screen.getByRole('button', { name: 'Decrease bet' })).toBeDisabled()

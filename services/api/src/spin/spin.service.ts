@@ -19,8 +19,6 @@ export interface SpinOutcome {
   jackpotTrigger: boolean;
 }
 
-const roundCents = (n: number) => Math.round(n * 100) / 100;
-
 @Injectable()
 export class SpinService {
   constructor(
@@ -48,7 +46,9 @@ export class SpinService {
         bet,
         grid,
         totalWin: evaluation.totalWin,
-        balanceAfter: roundCents(balance - bet + evaluation.totalWin),
+        // Not derived from the undebited read above: it must be the balance that settlement
+        // (the wallet story's debit and payout) persists, written in this same transaction.
+        balanceAfter: null,
         jackpotTrigger: handoff.trigger,
         spunAt: new Date(),
       },
