@@ -19,3 +19,6 @@
   .app-nav { display: block; flex: none; width: var(--sidebar-width); border-bottom: 0; border-right: var(--border-width) solid var(--color-border); }
   .app-main { padding: var(--space-4); }
 }
+
+/* The audit trail design uses badge-info, which prototype-utils.css does not define. */
+.badge-info { background: var(--color-info-bg); color: var(--color-info); }

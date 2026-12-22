@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AuditTrailPage } from './audit/AuditTrailPage'
 import { SlotCapacityPage } from './capacity/SlotCapacityPage'
 import { DashboardPage } from './dashboard/DashboardPage'
 import { SlotGamePage } from './slot/SlotGamePage'
@@ -10,6 +11,7 @@ const BOOK_APPOINTMENT = '#/appointments/new'
 const SLOT_GAME = '#/slot'
 const TECHNICIANS = '#/technicians'
 const SLOT_CAPACITY = '#/settings/slot-capacity'
+const AUDIT_TRAIL = '#/reports/audit-trail'
 
 // Hash navigation is a stand-in until the shell, router and form stories land.
 function useRoute() {
@@ -36,6 +38,7 @@ export default function App() {
     return <TechnicianProfilePage key={id} id={id} />
   }
   if (route === SLOT_CAPACITY) return <SlotCapacityPage />
+  if (route === AUDIT_TRAIL) return <AuditTrailPage />
   const landing = landings[route]
   if (landing) {
     return (
