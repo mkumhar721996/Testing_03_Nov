@@ -33,7 +33,7 @@ export default function App() {
   const route = useRoute()
   if (route === SLOT_GAME) return <SlotGamePage />
   if (route === ROUND_HISTORY) return <RoundHistoryPage />
-  if (route === TECHNICIANS)return <TechniciansPage />
+  if (route === TECHNICIANS) return <TechniciansPage />
   if (route.startsWith(`${TECHNICIANS}/`)) {
     const id = decodeURIComponent(route.slice(TECHNICIANS.length + 1))
     return <TechnicianProfilePage key={id} id={id} />
