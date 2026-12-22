@@ -51,10 +51,11 @@ describe('App', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/technicians\/abc$/), expect.anything()))
   })
 
-  it('opens the slot game at #/slot', () => {
+  it('opens the slot game at #/slot', async () => {
     window.location.hash = '#/slot'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ balance: 100 }) }))
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Wheels Go round Tiger' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Wheels Go round Tiger' })).toBeInTheDocument()
   })
 
   it('opens the slot capacity screen at #/settings/slot-capacity', async () => {

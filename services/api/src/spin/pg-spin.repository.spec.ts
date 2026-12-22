@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PgPlayerRepository } from '../player/pg-player.repository';
 import { PgSpinRepository } from './pg-spin.repository';
+import { InsufficientBalanceError } from './spin.repository';
 import type { Grid } from './spin.constants';
 import { evaluateSpin } from './spin.evaluator';
 import type { SpinRecord } from './spin.record';
@@ -34,6 +36,7 @@ describe.skipIf(!url)('PgSpinRepository (set TEST_DATABASE_URL to run)', () => {
     pool = new Pool({ connectionString: url });
     await pool.query(migration('001_spin_records.sql'));
     await pool.query(migration('002_spin_total_win.sql'));
+    await pool.query(migration('003_players.sql'));
     await pool.query(
       'INSERT INTO jackpot_pools (pool) VALUES ($1) ON CONFLICT DO NOTHING',
       [POOL],
@@ -82,6 +85,68 @@ describe.skipIf(!url)('PgSpinRepository (set TEST_DATABASE_URL to run)', () => {
       repo.saveWithJackpot(record(randomUUID()), handoff),
     ]);
     expect(await repo.poolAmount(POOL)).toBeCloseTo(before + 0.1, 2);
+  });
+
+  describe('settlement', () => {
+    const settle = (playerId: string, bet: number, totalWin: number) =>
+      repo.saveWithJackpot(
+        { ...record(playerId), bet, totalWin },
+        { pool: POOL, contribution: 0, trigger: false },
+      );
+
+    it('deducts the stake with no win (AC1, AC8)', async () => {
+      const id = randomUUID();
+      await settle(id, 2, 0);
+      expect(await new PgPlayerRepository(pool).getBalance(id)).toBe(98);
+    });
+
+    it('adds the win after the stake (AC2)', async () => {
+      const id = randomUUID();
+      await settle(id, 2, 10);
+      expect(await new PgPlayerRepository(pool).getBalance(id)).toBe(108);
+    });
+
+    it('applies two sequential rounds once each (AC3)', async () => {
+      const id = randomUUID();
+      await settle(id, 2, 0);
+      await settle(id, 2, 10);
+      expect(await new PgPlayerRepository(pool).getBalance(id)).toBe(106);
+    });
+
+    it('applies two concurrent rounds once each (AC3)', async () => {
+      const id = randomUUID();
+      await settle(id, 2, 0);
+      await Promise.all([settle(id, 2, 10), settle(id, 3, 5)]);
+      expect(await new PgPlayerRepository(pool).getBalance(id)).toBe(98 - 2 + 10 - 3 + 5);
+    });
+
+    it('refuses a stake above the balance and keeps record, pool and balance (AC5)', async () => {
+      const before = await repo.poolAmount(POOL);
+      const poor = randomUUID();
+      await pool.query('INSERT INTO players (id, balance) VALUES ($1, 4)', [poor]);
+      await expect(
+        repo.saveWithJackpot({ ...record(poor), bet: 5 }, { pool: POOL, contribution: 0.05, trigger: false }),
+      ).rejects.toBeInstanceOf(InsufficientBalanceError);
+      expect(await new PgPlayerRepository(pool).getBalance(poor)).toBe(4);
+      expect(await repo.findByPlayer(poor)).toHaveLength(0);
+      expect(await repo.poolAmount(POOL)).toBeCloseTo(before, 2);
+    });
+
+    it('plays a bet equal to the balance (AC7)', async () => {
+      const id = randomUUID();
+      await pool.query('INSERT INTO players (id, balance) VALUES ($1, 5)', [id]);
+      await settle(id, 5, 0);
+      expect(await new PgPlayerRepository(pool).getBalance(id)).toBe(0);
+    });
+
+    it('leaves the balance unchanged when the insert fails (AC3)', async () => {
+      const id = randomUUID();
+      await settle(id, 2, 0);
+      await expect(
+        repo.saveWithJackpot({ ...record(id), id: 'not-a-uuid' }, { pool: POOL, contribution: 0, trigger: false }),
+      ).rejects.toThrow();
+      expect(await new PgPlayerRepository(pool).getBalance(id)).toBe(98);
+    });
   });
 
   it('leaves the pool unchanged when the insert fails', async () => {

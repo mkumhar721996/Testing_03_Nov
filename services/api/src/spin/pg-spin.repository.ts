@@ -3,7 +3,8 @@ import type { JackpotHandoff } from './jackpot.handoff';
 import type { Grid } from './spin.constants';
 import { evaluateSpin } from './spin.evaluator';
 import type { SpinRecord } from './spin.record';
-import type { SpinRepository } from './spin.repository';
+import { InsufficientBalanceError, type SpinRepository } from './spin.repository';
+import { STARTING_BALANCE } from '../player/player.constants';
 
 interface SpinRow {
   id: string;
@@ -40,6 +41,15 @@ export class PgSpinRepository implements SpinRepository {
         handoff.contribution,
         handoff.pool,
       ]);
+      // Settles the round in the same transaction; the guard stops an overdraw, and the row lock
+      // serialises concurrent rounds of one player. A new player's row starts from the starting balance.
+      const settled = await client.query(
+        `INSERT INTO players (id, balance) VALUES ($1, $2::numeric - $3::numeric + $4::numeric)
+         ON CONFLICT (id) DO UPDATE SET balance = players.balance - $3::numeric + $4::numeric
+           WHERE players.balance >= $3::numeric`,
+        [record.playerId, STARTING_BALANCE, record.bet, record.totalWin],
+      );
+      if (settled.rowCount === 0) throw new InsufficientBalanceError();
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');

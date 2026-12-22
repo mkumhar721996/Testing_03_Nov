@@ -6,6 +6,8 @@ export interface SpinOutcome {
   bet: number
   evaluation: { totalWin: number }
   jackpotTrigger: boolean
+  /** The player's balance after this round's stake and win, as the server settled it. */
+  balance: number
 }
 
 export { getGuestId }

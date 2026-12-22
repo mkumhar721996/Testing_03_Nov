@@ -37,6 +37,15 @@ describe('SpinController', () => {
     expect((err as BadRequestException).getStatus()).toBe(400);
   });
 
+  it.each([0, 501])('refuses a bet of %s with 400 and a message (AC11, AC12)', async (bet) => {
+    const err = await controller(1000)
+      .spin(GUEST_ID, { bet })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect((err as BadRequestException).getStatus()).toBe(400);
+    expect((err as BadRequestException).message).not.toBe('');
+  });
+
   it('rejects a bet above the balance with 400 (AC10)', async () => {
     const err = await controller(7)
       .spin(GUEST_ID, { bet: 10 })

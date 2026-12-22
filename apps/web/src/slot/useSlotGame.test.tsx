@@ -3,7 +3,7 @@ import { useSlotGame } from './useSlotGame'
 import { BetRejectedError, type SpinOutcome } from './spinApi'
 
 const grid = [0, 1, 2].map(() => ['S1', 'S2', 'S3', 'S4', 'S5']) as SpinOutcome['grid']
-const outcome = (totalWin: number): SpinOutcome => ({ grid, bet: 1, evaluation: { totalWin }, jackpotTrigger: false })
+const outcome = (totalWin: number): SpinOutcome => ({ grid, bet: 1, evaluation: { totalWin }, jackpotTrigger: false, balance: 999 + totalWin })
 
 describe('useSlotGame', () => {
   it('starts at the lowest bet with last win 0 (AC10, AC12, AC13)', () => {
@@ -50,7 +50,7 @@ describe('useSlotGame', () => {
   })
 
   it('snaps the bet down after a spin leaves too little balance (AC22)', async () => {
-    const spin = vi.fn().mockResolvedValue(outcome(0))
+    const spin = vi.fn().mockResolvedValue({ ...outcome(0), balance: 1 })
     const { result } = renderHook(() => useSlotGame(spin, { startBalance: 6 }))
     act(() => result.current.betUp())
     act(() => result.current.betUp())
@@ -144,8 +144,50 @@ describe('useSlotGame', () => {
     expect(result.current.betError).toBeNull()
   })
 
+  it('blocks a bet above the balance with a message and no request (AC5, AC6)', async () => {
+    const spin = vi.fn()
+    const { result } = renderHook(() => useSlotGame(spin, { startBalance: 4, startBet: 5 }))
+    await act(() => result.current.spin())
+    expect(spin).not.toHaveBeenCalled()
+    expect(result.current.balance).toBe(4)
+    expect(result.current.betError).toBe('Your bet is above your balance.')
+  })
+
+  it('plays a bet equal to the balance (AC7)', async () => {
+    const spin = vi.fn().mockResolvedValue({ ...outcome(10), balance: 10 })
+    const { result } = renderHook(() => useSlotGame(spin, { startBalance: 5, startBet: 5 }))
+    await act(() => result.current.spin())
+    expect(spin).toHaveBeenCalledTimes(1)
+    expect(result.current.balance).toBe(10)
+  })
+
+  it('ignores a second tap while settling (AC9, AC10)', async () => {
+    let resolve!: (o: SpinOutcome) => void
+    const spin = vi.fn().mockReturnValue(new Promise<SpinOutcome>((r) => (resolve = r)))
+    const { result } = renderHook(() => useSlotGame(spin, { startBalance: 1000, startBet: 2 }))
+    let p!: Promise<void>
+    await act(async () => {
+      p = result.current.spin()
+      void result.current.spin()
+    })
+    expect(spin).toHaveBeenCalledTimes(1)
+    expect(result.current.balance).toBe(998)
+    await act(async () => {
+      resolve({ ...outcome(0), balance: 998 })
+      await p
+    })
+    expect(result.current.balance).toBe(998)
+  })
+
+  it('shows the balance the server settled, not its own sum (AC3)', async () => {
+    const spin = vi.fn().mockResolvedValue({ ...outcome(10), balance: 108.5 })
+    const { result } = renderHook(() => useSlotGame(spin, { startBalance: 100, startBet: 2 }))
+    await act(() => result.current.spin())
+    expect(result.current.balance).toBe(108.5)
+  })
+
   it('keeps money exact to the cent', async () => {
-    const spin = vi.fn().mockResolvedValue(outcome(0.1))
+    const spin = vi.fn().mockResolvedValue({ ...outcome(0.1), balance: 0.3 })
     const { result } = renderHook(() => useSlotGame(spin, { startBalance: 1.2 }))
     await act(() => result.current.spin())
     expect(result.current.balance).toBe(0.3)
