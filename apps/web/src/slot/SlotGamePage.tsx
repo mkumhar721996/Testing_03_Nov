@@ -9,10 +9,12 @@ const GAME_NAME = 'Wheels Go round Tiger'
 interface SlotGamePageProps {
   spin?: (bet: number, guestId: string) => Promise<SpinOutcome>
   freeGamesActive?: boolean
+  /** Server-held balance to start the top bar from; defaults to the game's own start. */
+  startBalance?: number
 }
 
-export function SlotGamePage({ spin, freeGamesActive = false }: SlotGamePageProps) {
-  const game = useSlotGame(spin, { freeGamesActive })
+export function SlotGamePage({ spin, freeGamesActive = false, startBalance }: SlotGamePageProps) {
+  const game = useSlotGame(spin, { startBalance, freeGamesActive })
   const lowBalance = !game.spinning && game.balance < BET_STEPS[0]
 
   return (

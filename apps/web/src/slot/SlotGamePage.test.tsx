@@ -22,6 +22,11 @@ describe('SlotGamePage', () => {
     expect(screen.getByRole('button', { name: 'Decrease bet' })).toBeDisabled()
   })
 
+  it('starts the top bar from the server balance when given one (AC7)', () => {
+    render(<SlotGamePage spin={vi.fn()} startBalance={40} />)
+    expect(balanceText()).toHaveTextContent('40.00')
+  })
+
   it('locks both bet buttons during free games (AC7)', () => {
     render(<SlotGamePage spin={vi.fn()} freeGamesActive />)
     expect(screen.getByRole('button', { name: 'Decrease bet' })).toBeDisabled()
