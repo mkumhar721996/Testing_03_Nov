@@ -47,10 +47,10 @@ export class AuditService {
     if (identity.role !== 'platform_owner') {
       throw new ForbiddenException('Only admins can view the audit trail.');
     }
-    const [entries, everything] = await Promise.all([
+    const [entries, operators] = await Promise.all([
       this.repo.list({ operatorId: query.operatorId || undefined, recordType: query.recordType }),
-      this.repo.list({}),
+      this.repo.operatorIds(),
     ]);
-    return { scope: 'all', operators: [...new Set(everything.map((e) => e.operatorId))].sort(), entries };
+    return { scope: 'all', operators, entries };
   }
 }

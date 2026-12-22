@@ -117,7 +117,7 @@ describe('TechniciansController audit', () => {
     expect(entries.find((e) => e.field === 'Weekly hours')).toMatchObject({ recordType: 'operator_setting' });
   });
 
-  it('records day off changes, and nothing for a 400, a 404 or a reassignment', async () => {
+  it('records day off changes, and nothing for a 400, a 404, a missing day off or a repeated status', async () => {
     const { controller, audit, id } = await setup([job('job-1', 'old', '2026-11-12')]);
     const count = async () => (await audit.list(owner, {})).entries.length;
     const base = await count();
@@ -125,6 +125,9 @@ describe('TechniciansController audit', () => {
     await controller.deactivate(admin, randomUUID()).catch(() => undefined);
     await controller.update(admin, randomUUID(), { phone: '1' }).catch(() => undefined);
     await controller.addDayOff(admin, id, { date: 'nope' }).catch(() => undefined);
+    await controller.removeDayOff(admin, id, '2026-11-12');
+    await controller.removeDayOff(admin, randomUUID(), '2026-11-12').catch(() => undefined);
+    await controller.activate(admin, id);
     expect(await count()).toBe(base);
     await controller.addDayOff(admin, id, { date: '2026-11-12' });
     await controller.removeDayOff(admin, id, '2026-11-12');

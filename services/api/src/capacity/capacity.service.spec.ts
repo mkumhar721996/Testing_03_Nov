@@ -36,7 +36,7 @@ describe('CapacityService', () => {
       after: '7',
     });
     expect(entries[0]).toMatchObject({ before: '7', after: '9' });
-    expect(entries[0].createdAt).toBeTruthy();
+    expect(entries[0].createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
   it('records nothing for a rejected limit or a customer', async () => {

@@ -17,7 +17,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
-import { CurrentIdentity, type Identity } from '../capacity/identity';
+import { AdminActor, type Identity } from '../capacity/identity';
 import { AdminGuard } from './admin.guard';
 import type { Job, Technician, TechnicianProfile, TechnicianSummary, WorkingDay } from './technician.model';
 import { DuplicateEmailError, TECHNICIAN_REPOSITORY, type TechnicianRepository } from './technician.repository';
@@ -76,7 +76,7 @@ export class TechniciansController {
   }
 
   @Post('technicians')
-  async create(@CurrentIdentity() identity: Identity, @Body() body: unknown): Promise<Technician> {
+  async create(@AdminActor() identity: Identity, @Body() body: unknown): Promise<Technician> {
     const parsed = validateNewTechnician(body);
     if (!parsed.ok) {
       throw new BadRequestException({ message: 'Name and login email are required', errors: parsed.errors });
@@ -121,7 +121,7 @@ export class TechniciansController {
 
   @Patch('technicians/:id')
   async update(
-    @CurrentIdentity() identity: Identity,
+    @AdminActor() identity: Identity,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: Record<string, unknown>,
   ): Promise<Technician> {
@@ -157,7 +157,7 @@ export class TechniciansController {
   @Put('technicians/:id/hours')
   @HttpCode(204)
   async putHours(
-    @CurrentIdentity() identity: Identity,
+    @AdminActor() identity: Identity,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { days?: WorkingDay[] },
   ): Promise<void> {
@@ -179,7 +179,7 @@ export class TechniciansController {
 
   @Post('technicians/:id/days-off')
   async addDayOff(
-    @CurrentIdentity() identity: Identity,
+    @AdminActor() identity: Identity,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { date?: string },
   ): Promise<ReassignmentNeeded> {
@@ -195,30 +195,34 @@ export class TechniciansController {
   @Delete('technicians/:id/days-off/:date')
   @HttpCode(204)
   async removeDayOff(
-    @CurrentIdentity() identity: Identity,
+    @AdminActor() identity: Identity,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('date') date: string,
   ): Promise<void> {
     if (!isCalendarDate(date)) throw new BadRequestException('Choose a date');
+    const technician = await this.repo.get(id);
+    if (!technician) throw new NotFoundException('Technician not found');
     await this.repo.removeDayOff(id, date);
-    await this.recordAvailability(identity, 'Day off removed', date, null);
+    if (technician.daysOff.includes(date)) await this.recordAvailability(identity, 'Day off removed', date, null);
   }
 
   @Post('technicians/:id/deactivate')
   @HttpCode(200)
-  async deactivate(@CurrentIdentity() identity: Identity, @Param('id', ParseUUIDPipe) id: string): Promise<ReassignmentNeeded> {
+  async deactivate(@AdminActor() identity: Identity, @Param('id', ParseUUIDPipe) id: string): Promise<ReassignmentNeeded> {
+    const previous = await this.repo.get(id);
     const technician = await this.repo.setActive(id, false);
     if (!technician) throw new NotFoundException('Technician not found');
-    await this.recordStaff(identity, 'Status', 'Active', 'Deactivated');
+    if (previous?.active) await this.recordStaff(identity, 'Status', 'Active', 'Deactivated');
     return { technician, jobsNeedingReassignment: jobsToReassign(await this.repo.jobsHeldBy(id)) };
   }
 
   @Post('technicians/:id/activate')
   @HttpCode(200)
-  async activate(@CurrentIdentity() identity: Identity, @Param('id', ParseUUIDPipe) id: string): Promise<Technician> {
+  async activate(@AdminActor() identity: Identity, @Param('id', ParseUUIDPipe) id: string): Promise<Technician> {
+    const previous = await this.repo.get(id);
     const t = await this.repo.setActive(id, true);
     if (!t) throw new NotFoundException('Technician not found');
-    await this.recordStaff(identity, 'Status', 'Deactivated', 'Active');
+    if (previous && !previous.active) await this.recordStaff(identity, 'Status', 'Deactivated', 'Active');
     return t;
   }
 

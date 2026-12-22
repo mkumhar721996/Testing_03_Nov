@@ -9,6 +9,7 @@ import {
 
 beforeEach(() => vi.stubEnv('VITE_API_BASE_URL', ''))
 afterEach(() => {
+  localStorage.clear()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })

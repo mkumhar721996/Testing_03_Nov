@@ -41,6 +41,22 @@ export function assertAdmin(identity: Identity): void {
   }
 }
 
+/**
+ * For routes already behind AdminGuard: the acting admin for the audit trail. Unlike CurrentIdentity it
+ * never refuses the request; a caller that sends no x-user-id is recorded as "unknown".
+ */
+export const AdminActor = createParamDecorator((_data: unknown, ctx: ExecutionContext): Identity => {
+  const headers = ctx.switchToHttp().getRequest().headers as Record<string, string | undefined>;
+  const userName = headers['x-user-name'];
+  const operatorId = headers['x-operator-id'];
+  return {
+    userId: headers['x-user-id'] || 'unknown',
+    role: 'admin',
+    ...(operatorId ? { operatorId } : {}),
+    ...(userName ? { userName } : {}),
+  };
+});
+
 /** Controller parameter: the identity resolved from the request headers. */
 export const CurrentIdentity = createParamDecorator((_data: unknown, ctx: ExecutionContext): Identity => {
   const headers = ctx.switchToHttp().getRequest().headers as Record<string, string | undefined>;

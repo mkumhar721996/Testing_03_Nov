@@ -74,6 +74,7 @@ describe('AuditController', () => {
     expect(Object.getOwnPropertyNames(FakeAuditRepository.prototype).filter((k) => k !== 'constructor').sort()).toEqual([
       'append',
       'list',
+      'operatorIds',
     ]);
   });
 

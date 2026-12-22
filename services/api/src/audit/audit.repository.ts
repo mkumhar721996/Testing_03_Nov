@@ -7,4 +7,6 @@ export interface AuditRepository {
   append(entry: NewAuditEntry): Promise<AuditEntry>;
   /** Newest first, capped at 500. */
   list(filter: AuditFilter): Promise<AuditEntry[]>;
+  /** Every operator that has at least one entry, sorted. */
+  operatorIds(): Promise<string[]>;
 }

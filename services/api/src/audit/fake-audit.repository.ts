@@ -23,4 +23,8 @@ export class FakeAuditRepository implements AuditRepository {
       .reverse()
       .slice(0, 500);
   }
+
+  async operatorIds(): Promise<string[]> {
+    return [...new Set(this.rows.map((r) => r.operatorId))].sort();
+  }
 }

@@ -29,4 +29,11 @@ export class PgAuditRepository implements AuditRepository {
     );
     return rows;
   }
+
+  async operatorIds(): Promise<string[]> {
+    const { rows } = await this.pool.query<{ operator_id: string }>(
+      'SELECT DISTINCT operator_id FROM audit_entries ORDER BY operator_id',
+    );
+    return rows.map((r) => r.operator_id);
+  }
 }
