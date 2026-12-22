@@ -1,9 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuditService } from '../audit/audit.service';
+import { FakeAuditRepository } from '../audit/fake-audit.repository';
 import { CapacityController } from './capacity.controller';
 import { CapacityService } from './capacity.service';
 import { FakeCapacityRepository } from './fake-capacity.repository';
-import { assertAdmin, identityFromHeaders } from './identity';
+import { assertAdmin, identityFromHeaders, operatorOf } from './identity';
 
 const admin = { userId: 'a1', role: 'admin' } as const;
 const customer = { userId: 'c1', role: 'customer' } as const;
@@ -11,7 +13,8 @@ const day = '2026-11-09';
 
 function setup() {
   const repo = new FakeCapacityRepository();
-  return { repo, controller: new CapacityController(new CapacityService(repo), repo) };
+  const audit = new AuditService(new FakeAuditRepository());
+  return { repo, controller: new CapacityController(new CapacityService(repo, audit), repo) };
 }
 
 describe('CapacityController', () => {
@@ -69,6 +72,12 @@ describe('identity', () => {
   it('rejects missing or unknown identity with 401', () => {
     expect(() => identityFromHeaders(undefined, undefined)).toThrow(UnauthorizedException);
     expect(() => identityFromHeaders('u', 'root')).toThrow(UnauthorizedException);
+  });
+  it('accepts the platform owner and carries the operator and name', () => {
+    expect(identityFromHeaders('p1', 'platform_owner').role).toBe('platform_owner');
+    expect(identityFromHeaders('u', 'admin', 'opA', 'Marta')).toMatchObject({ operatorId: 'opA', userName: 'Marta' });
+    expect(operatorOf({ userId: 'u', role: 'admin' })).toBe('default');
+    expect(() => assertAdmin(identityFromHeaders('p1', 'platform_owner'))).toThrow(ForbiddenException);
   });
   it('asserts admin with 403', () => {
     expect(() => assertAdmin(customer)).toThrow(ForbiddenException);

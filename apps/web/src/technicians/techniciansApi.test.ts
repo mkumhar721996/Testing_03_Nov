@@ -9,6 +9,7 @@ import {
 
 beforeEach(() => vi.stubEnv('VITE_API_BASE_URL', ''))
 afterEach(() => {
+  localStorage.clear()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -23,6 +24,18 @@ describe('techniciansApi', () => {
     expect((vi.mocked(fetch).mock.calls[0][1] as { headers: Record<string, string> }).headers).not.toHaveProperty(
       'x-user-role',
     )
+  })
+
+  it('sends the stand-in user id and name so the change is attributed', async () => {
+    localStorage.setItem('userId', 'a1')
+    localStorage.setItem('userName', 'Marta')
+    respond(200, {})
+    await deactivateTechnician('t1')
+    expect(fetch).toHaveBeenCalledWith(
+      '/technicians/t1/deactivate',
+      expect.objectContaining({ headers: expect.objectContaining({ 'x-user-id': 'a1', 'x-user-name': 'Marta' }) }),
+    )
+    localStorage.clear()
   })
 
   it('raises a plain error on a server failure', async () => {

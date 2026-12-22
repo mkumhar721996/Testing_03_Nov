@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { MAX_VISIT_LIMIT, WINDOWS, type SlotWindow } from './capacity.constants';
 import {
   CAPACITY_REPOSITORY,
@@ -33,7 +34,10 @@ export function toDayView(d: DayCapacity): DayView {
 
 @Injectable()
 export class CapacityService {
-  constructor(@Inject(CAPACITY_REPOSITORY) private readonly repo: CapacityRepository) {}
+  constructor(
+    @Inject(CAPACITY_REPOSITORY) private readonly repo: CapacityRepository,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
 
   async setLimit(identity: Identity, day: string, limit: number): Promise<void> {
     assertAdmin(identity);
@@ -41,7 +45,15 @@ export class CapacityService {
     if (!Number.isInteger(limit) || limit < 0 || limit > MAX_VISIT_LIMIT) {
       throw new BadRequestException(`limit must be a whole number from 0 to ${MAX_VISIT_LIMIT}`);
     }
+    const { limit: before } = await this.repo.getDay(day);
     await this.repo.setLimit(day, limit);
+    await this.audit.record(identity, {
+      recordType: 'operator_setting',
+      recordLabel: 'Slot capacity',
+      field: `Visit limit for ${day}`,
+      before: before === null ? null : String(before),
+      after: String(limit),
+    });
   }
 
   async dayView(day: string): Promise<DayView> {

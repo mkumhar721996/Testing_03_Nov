@@ -1,3 +1,5 @@
+import { identityHeaders } from '../capacity/identity'
+
 export interface WorkingDay {
   /** 0 (Sunday) to 6 (Saturday). */
   weekday: number
@@ -74,9 +76,15 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
   // Local development only, until real sign-in lands: the API's AdminGuard accepts this header
   // solely when started with ALLOW_INSECURE_ADMIN_HEADER=true. Nothing is sent when it is unset.
   const devRole = import.meta.env.VITE_DEV_USER_ROLE
+  // The stand-in identity names who made a change; empty values are not sent.
+  const stored = Object.fromEntries(Object.entries(identityHeaders()).filter(([, v]) => v !== ''))
   const res = await fetch(`${base}${path}`, {
     method: init.method ?? 'GET',
-    headers: { ...(devRole ? { 'x-user-role': devRole } : {}), ...(init.body === undefined ? {} : { 'content-type': 'application/json' }) },
+    headers: {
+      ...stored,
+      ...(devRole ? { 'x-user-role': devRole } : {}),
+      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   })
   if (res.status === 403) throw new NotAdminError('Only an admin can manage technicians')

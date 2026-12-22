@@ -1,20 +1,48 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { AuditService } from '../audit/audit.service';
+import { FakeAuditRepository } from '../audit/fake-audit.repository';
 import { CapacityService } from './capacity.service';
 import { FakeCapacityRepository } from './fake-capacity.repository';
 import type { Identity } from './identity';
 
 const admin: Identity = { userId: 'a1', role: 'admin' };
 const customer: Identity = { userId: 'c1', role: 'customer' };
+const owner: Identity = { userId: 'p1', role: 'platform_owner' };
 const day = '2026-11-09';
 
 describe('CapacityService', () => {
   let repo: FakeCapacityRepository;
   let service: CapacityService;
+  let audit: AuditService;
 
   beforeEach(() => {
     repo = new FakeCapacityRepository();
-    service = new CapacityService(repo);
+    audit = new AuditService(new FakeAuditRepository());
+    service = new CapacityService(repo, audit);
+  });
+
+  it('records who changed a visit limit (AC1, AC7, AC8, AC9)', async () => {
+    const operator: Identity = { userId: 'a1', role: 'admin', operatorId: 'opA', userName: 'Marta Silva' };
+    await service.setLimit(operator, day, 7);
+    await service.setLimit(operator, day, 9);
+    const entries = (await audit.list(owner, {})).entries;
+    expect(entries[1]).toMatchObject({
+      actorId: 'a1',
+      actorName: 'Marta Silva',
+      operatorId: 'opA',
+      recordType: 'operator_setting',
+      before: null,
+      after: '7',
+    });
+    expect(entries[0]).toMatchObject({ before: '7', after: '9' });
+    expect(entries[0].createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it('records nothing for a rejected limit or a customer', async () => {
+    await service.setLimit(admin, day, 201).catch(() => undefined);
+    await service.setLimit(customer, day, 5).catch(() => undefined);
+    expect((await audit.list(owner, {})).entries).toHaveLength(0);
   });
 
   async function fill(d: string, limit: number, bookings: number) {

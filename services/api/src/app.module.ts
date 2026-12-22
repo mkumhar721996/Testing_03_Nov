@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 import { Pool } from 'pg';
+import { AuditController } from './audit/audit.controller';
+import { AUDIT_REPOSITORY } from './audit/audit.repository';
+import { AuditService } from './audit/audit.service';
+import { PgAuditRepository } from './audit/pg-audit.repository';
 import { CapacityController } from './capacity/capacity.controller';
 import { CAPACITY_REPOSITORY } from './capacity/capacity.repository';
 import { CapacityService } from './capacity/capacity.service';
@@ -25,9 +29,20 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    AuditController,
   ],
   providers: [
     AdminGuard,
+    AuditService,
+    {
+      provide: AUDIT_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold the audit trail');
+        }
+        return new PgAuditRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     CapacityService,
     {
       provide: CAPACITY_REPOSITORY,
