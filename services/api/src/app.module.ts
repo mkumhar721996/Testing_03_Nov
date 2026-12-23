@@ -15,6 +15,7 @@ import { SpinController } from './spin/spin.controller';
 import { AdminGuard } from './technicians/admin.guard';
 import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
+import { TestRunsModule } from './test-runs/test-runs.module';
 import { TechniciansController } from './technicians/technicians.controller';
 import { PgTriageRepository } from './triage/pg-triage.repository';
 import { TriageController } from './triage/triage.controller';
@@ -22,6 +23,7 @@ import { TRIAGE_REPOSITORY } from './triage/triage.repository';
 import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './spin/spin.service';
 
 @Module({
+  imports: [TestRunsModule],
   controllers: [
     HealthController,
     SpinController,
