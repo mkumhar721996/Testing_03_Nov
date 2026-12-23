@@ -129,10 +129,10 @@ describe('useSlotGame', () => {
       expect(result.current.balance).toBe(1009)
     })
 
-    it('adds only what the server credited (AC3)', async () => {
+    it('shows the win once when the server says it was already collected by a lost response (AC3)', async () => {
       const { result } = await winning(vi.fn().mockResolvedValue({ credited: 0, balance: 130, alreadyCollected: true }))
       await act(() => result.current.collect())
-      expect(result.current.balance).toBe(999)
+      expect(result.current.balance).toBe(1009)
       expect(result.current.pendingWin).toBeNull()
     })
 

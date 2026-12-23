@@ -70,9 +70,10 @@ export function useSlotGame(
     if (!pendingWin || collecting) return
     setCollecting(true)
     try {
-      // Add what the server actually credited, so a repeat (credited 0) adds nothing.
       const result = await collect(pendingWin.spinId, getGuestId())
-      const credited = toCents(result.credited)
+      // The win is still pending here, so this client never added it. If the server already
+      // collected it (an earlier response was lost), the balance still needs the win.
+      const credited = result.alreadyCollected ? pendingWin.cents : toCents(result.credited)
       setCents(cents + credited)
       setPendingWin(null)
       setCollectedCents(pendingWin.cents)

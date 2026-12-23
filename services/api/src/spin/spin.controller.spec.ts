@@ -44,6 +44,10 @@ describe('SpinController', () => {
     expect(again).toEqual({ credited: 0, balance: first.balance, alreadyCollected: true });
   });
 
+  it('answers the collect route with HTTP 200', () => {
+    expect(Reflect.getMetadata('__httpCode__', SpinController.prototype.collect)).toBe(200);
+  });
+
   it('answers 404 for another guest, an unknown id, a non-UUID id and a zero-win spin', async () => {
     const c = controller(100, WIN);
     const { spinId } = await c.spin(GUEST_ID, { bet: 10 });

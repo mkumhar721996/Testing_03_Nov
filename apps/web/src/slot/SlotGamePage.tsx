@@ -10,12 +10,14 @@ interface SlotGamePageProps {
   spin?: (bet: number, guestId: string) => Promise<SpinOutcome>
   collect?: (spinId: string, guestId: string) => Promise<CollectOutcome>
   freeGamesActive?: boolean
+  startBalance?: number
 }
 
-export function SlotGamePage({ spin, collect, freeGamesActive = false }: SlotGamePageProps) {
-  const game = useSlotGame(spin, { freeGamesActive, collect })
+export function SlotGamePage({ spin, collect, freeGamesActive = false, startBalance }: SlotGamePageProps) {
+  const game = useSlotGame(spin, { freeGamesActive, collect, startBalance })
   const pendingWin = (game.pendingWin?.cents ?? 0) / 100
-  const lowBalance = !game.spinning && game.balance < BET_STEPS[0]
+  // A pending win must stay collectable, so it takes precedence over the low-balance notice.
+  const lowBalance = !game.spinning && !game.pendingWin && game.balance < BET_STEPS[0]
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-bg-muted)] text-[var(--color-fg)]">

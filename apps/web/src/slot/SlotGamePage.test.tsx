@@ -106,6 +106,39 @@ describe('SlotGamePage', () => {
       expect(balanceText()).toHaveTextContent('999.00')
     })
 
+    it('credits the win when the first collect response was lost and the retry reports it already collected', async () => {
+      const collect = vi.fn().mockResolvedValue({ credited: 0, balance: 1009, alreadyCollected: true })
+      await pending(collect)
+      fireEvent.click(screen.getByRole('button', { name: /Collect/ }))
+      await screen.findByText(/added to your balance/)
+      expect(balanceText()).toHaveTextContent('1009.00')
+    })
+
+    it('still offers Collect when the stake leaves the balance below the lowest bet (AC1, AC7)', async () => {
+      const lowReply = { credited: 10, balance: 10.5, alreadyCollected: false }
+      const collect = vi.fn().mockResolvedValue(lowReply)
+      render(
+        <SlotGamePage spin={vi.fn().mockResolvedValue(outcome(10))} collect={collect} startBalance={1.5} />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Spin' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Collect/ }))
+      expect(await screen.findByText(/added to your balance/)).toBeInTheDocument()
+      expect(balanceText()).toHaveTextContent('10.50')
+    })
+
+    it('shows Collect, not the low-balance alert, while a win is pending below the lowest bet', async () => {
+      render(
+        <SlotGamePage
+          spin={vi.fn().mockResolvedValue(outcome(10))}
+          collect={vi.fn().mockResolvedValue(reply)}
+          startBalance={1.5}
+        />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Spin' }))
+      expect(await screen.findByRole('button', { name: 'Collect 10.00' })).toBeEnabled()
+      expect(screen.queryByText(/below the lowest bet/)).not.toBeInTheDocument()
+    })
+
     it('credits once when a retry succeeds after a failure (AC9)', async () => {
       const collect = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(reply)
       await pending(collect)

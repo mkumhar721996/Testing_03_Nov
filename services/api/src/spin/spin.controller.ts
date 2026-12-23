@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, NotFoundException, Param, Post } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, NotFoundException, Param, Post } from '@nestjs/common';
 import { assertGuestId } from '../player/guest-id';
 import { SpinService, type SpinOutcome } from './spin.service';
 
@@ -22,6 +22,7 @@ export class SpinController {
   }
 
   @Post(':spinId/collect')
+  @HttpCode(200)
   async collect(
     @Headers('x-guest-id') guestId: string | undefined,
     @Param('spinId') spinId: string,
