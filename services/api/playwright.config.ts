@@ -1,10 +1,13 @@
 import { defineConfig } from '@playwright/test';
+import { evidenceReporters, evidenceRetries, evidenceUse } from './test/evidence-options';
 
 const port = 3100;
 
 export default defineConfig({
   testDir: './test/e2e',
-  use: { baseURL: `http://localhost:${port}` },
+  retries: evidenceRetries,
+  reporter: evidenceReporters(),
+  use: { baseURL: `http://localhost:${port}`, ...evidenceUse },
   webServer: {
     command: 'pnpm build && pnpm start',
     url: `http://localhost:${port}/health`,
