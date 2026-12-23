@@ -51,6 +51,25 @@ describe('App', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/technicians\/abc$/), expect.anything()))
   })
 
+  it('routes #/items/142 to the change results page', async () => {
+    window.location.hash = '#/items/142'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'No finished run yet' })).toBeInTheDocument()
+    expect(screen.getByText('Proposed change #142')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/proposed-changes\/142\/runs\/latest$/), expect.anything())
+    expect(screen.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('routes #/dashboard to the results dashboard', async () => {
+    window.location.hash = '#/dashboard'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }))
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No runs yet' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('opens the slot game at #/slot', () => {
     window.location.hash = '#/slot'
     render(<App />)

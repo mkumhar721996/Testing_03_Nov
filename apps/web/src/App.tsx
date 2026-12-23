@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
 import { SlotCapacityPage } from './capacity/SlotCapacityPage'
 import { DashboardPage } from './dashboard/DashboardPage'
+import { ChangeResultsPage } from './results/ChangeResultsPage'
+import { ResultsDashboardPage } from './results/ResultsDashboardPage'
 import { SlotGamePage } from './slot/SlotGamePage'
 import { TechnicianProfilePage } from './technicians/TechnicianProfilePage'
 import { TechniciansPage } from './technicians/TechniciansPage'
+import { TechniciansShell } from './technicians/TechniciansShell'
 
 const ADD_READING = '#/readings/new'
 const BOOK_APPOINTMENT = '#/appointments/new'
 const SLOT_GAME = '#/slot'
 const TECHNICIANS = '#/technicians'
 const SLOT_CAPACITY = '#/settings/slot-capacity'
+const RESULTS_DASHBOARD = '#/dashboard'
+const ITEMS = '#/items'
 
 // Hash navigation is a stand-in until the shell, router and form stories land.
 function useRoute() {
@@ -36,6 +41,21 @@ export default function App() {
     return <TechnicianProfilePage key={id} id={id} />
   }
   if (route === SLOT_CAPACITY) return <SlotCapacityPage />
+  if (route === RESULTS_DASHBOARD) {
+    return (
+      <TechniciansShell current="dashboard">
+        <ResultsDashboardPage />
+      </TechniciansShell>
+    )
+  }
+  if (route.startsWith(`${ITEMS}/`)) {
+    const id = decodeURIComponent(route.slice(ITEMS.length + 1))
+    return (
+      <TechniciansShell current="items">
+        <ChangeResultsPage key={id} changeId={id} />
+      </TechniciansShell>
+    )
+  }
   const landing = landings[route]
   if (landing) {
     return (

@@ -16,6 +16,10 @@ import { AdminGuard } from './technicians/admin.guard';
 import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
 import { TechniciansController } from './technicians/technicians.controller';
+import { IngestGuard } from './test-runs/ingest.guard';
+import { PgTestRunRepository } from './test-runs/pg-test-run.repository';
+import { TEST_RUN_REPOSITORY } from './test-runs/test-run.repository';
+import { TestRunsController } from './test-runs/test-runs.controller';
 import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './spin/spin.service';
 
 @Module({
@@ -25,9 +29,20 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    TestRunsController,
   ],
   providers: [
     AdminGuard,
+    IngestGuard,
+    {
+      provide: TEST_RUN_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold test run results');
+        }
+        return new PgTestRunRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     CapacityService,
     {
       provide: CAPACITY_REPOSITORY,

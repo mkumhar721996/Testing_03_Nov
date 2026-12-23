@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 
-// Dashboard, Items and Profile have no routes of their own yet; Settings and Profile open the Technicians list.
+// Items and Profile have no routes of their own yet; Settings and Profile open the Technicians list.
 const NAV = [
-  { id: 'dashboard', label: 'Dashboard', href: '#' },
+  { id: 'dashboard', label: 'Dashboard', href: '#/dashboard' },
   { id: 'items', label: 'Items', href: '#' },
   { id: 'settings', label: 'Settings', href: '#/technicians' },
   { id: 'profile', label: 'Profile', href: '#/technicians' },
@@ -10,9 +10,10 @@ const NAV = [
 
 /**
  * Minimal shell for the technician screens: a phone-only menu bar plus the left navigation.
- * Settings is highlighted on both screens because detail views stay inside their parent section.
+ * Settings is highlighted on both technician screens because detail views stay inside their parent section;
+ * other screens pass the section they belong to.
  */
-export function TechniciansShell({ children }: { children: ReactNode }) {
+export function TechniciansShell({ children, current = 'settings' }: { children: ReactNode; current?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="app">
@@ -32,7 +33,7 @@ export function TechniciansShell({ children }: { children: ReactNode }) {
           <ul>
             {NAV.map((item) => (
               <li key={item.id}>
-                <a href={item.href} aria-current={item.id === 'settings' ? 'page' : undefined}>
+                <a href={item.href} aria-current={item.id === current ? 'page' : undefined}>
                   {item.label}
                 </a>
               </li>
