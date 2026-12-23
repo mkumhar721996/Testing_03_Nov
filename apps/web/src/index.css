@@ -13,6 +13,22 @@
 .app-nav a:hover { background: var(--color-border); }
 .app-nav a[aria-current="page"] { background: var(--color-info-bg); color: var(--color-info); }
 .app-main { flex: 1; min-width: 0; padding: var(--space-3); max-width: var(--content-max-width); width: 100%; margin: 0 auto; }
+/* Calculator screen (approved prototype), tokens only. */
+.calc-page { max-width: var(--content-max-width); padding: var(--space-3); color: var(--color-fg); }
+.calc-page h1 { margin: 0 0 var(--space-3); font-size: var(--font-size-xl); font-weight: var(--font-weight-bold); }
+.calc { max-width: 420px; display: grid; gap: var(--space-3); }
+.calc label { font-size: var(--font-size-sm); color: var(--color-fg-muted); display: block; margin-bottom: var(--space-1); }
+.calc .expr { width: 100%; box-sizing: border-box; height: var(--control-height-lg); padding: 0 var(--space-3); font: inherit; font-size: var(--font-size-lg); font-family: var(--font-family-mono); text-align: right; border: var(--border-width) solid var(--color-border-strong); border-radius: var(--button-default-radius); background: var(--color-bg); color: var(--color-fg); }
+.calc .expr:focus-visible, .calc .btn:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: 2px; }
+.calc .expr[aria-invalid="true"] { border-color: var(--color-danger); }
+.calc .out { min-height: 3.5rem; padding: var(--space-2) var(--space-3); border-radius: var(--button-default-radius); background: var(--color-bg-muted); display: flex; flex-direction: column; justify-content: center; text-align: right; overflow-wrap: anywhere; }
+.calc .out .hint { font-size: var(--font-size-sm); color: var(--color-fg-muted); }
+.calc .out .val { font-size: var(--font-size-xl); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; }
+.calc .out .err { color: var(--color-danger); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); text-align: left; }
+.calc .out.is-error { background: var(--color-danger-bg); }
+.calc .pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
+.calc .pad .btn { min-height: var(--control-height-lg); min-width: 44px; font-size: var(--font-size-lg); justify-content: center; }
+.calc .pad .btn-primary { grid-row: span 2; }
 @media (min-width: 768px) {
   .app-header { display: none; }
   .app-body { flex-direction: row; }
