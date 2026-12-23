@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { chownSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Client } from 'pg';
 import type { EnvironmentProvisioner, TestEnvironment } from './environment.provisioner';
-import { sandboxEnv } from './sandbox-env';
+import { sandboxEnv, sandboxIdentity } from './sandbox-env';
 
 const execFileAsync = promisify(execFile);
 const RUN_ID = /^[0-9a-f]{32}$/;
@@ -16,7 +17,21 @@ const SETUP_TIMEOUT_MS = 600_000;
 export type CommandRunner = (cmd: string, args: string[], cwd: string) => Promise<void>;
 
 const runCommand: CommandRunner = async (cmd, args, cwd) => {
-  await execFileAsync(cmd, args, { cwd, env: sandboxEnv(), timeout: SETUP_TIMEOUT_MS, maxBuffer: 10_000_000 });
+  const options = { cwd, timeout: SETUP_TIMEOUT_MS, maxBuffer: 10_000_000 };
+  if (cmd !== 'pnpm') {
+    // git and chown run no code from the ref under test, but still get no API secrets.
+    await execFileAsync(cmd, args, { ...options, env: sandboxEnv({ HOME: process.env.HOME ?? '' }) });
+    return;
+  }
+  // An install runs the ref's package manager configuration: unprivileged user, throwaway HOME.
+  const identity = sandboxIdentity();
+  const home = mkdtempSync(join(tmpdir(), 'testrun-home-'));
+  try {
+    if (identity) chownSync(home, identity.uid, identity.gid);
+    await execFileAsync(cmd, args, { ...options, ...identity, env: sandboxEnv({ HOME: home }) });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 };
 
 export interface ProvisionerOptions {
@@ -51,7 +66,7 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
     const env: TestEnvironment = {
       runId,
       workdir: join(this.workRoot, runId),
-      databaseUrl: this.databaseUrl(runId),
+      databaseUrl: this.databaseUrl(runId, randomBytes(24).toString('hex')),
       apiPort: 0,
       webPort: 0,
     };
@@ -59,6 +74,8 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
       // A pull request head may not be in the local repository yet.
       await this.run('git', ['fetch', '--no-tags', 'origin'], this.repoDir).catch(() => undefined);
       await this.run('git', ['worktree', 'add', '--detach', env.workdir, ref], this.repoDir);
+      const identity = sandboxIdentity();
+      if (identity) await this.run('chown', ['-R', `${identity.uid}:${identity.gid}`, env.workdir], this.repoDir);
       // Lifecycle scripts of the ref under test are not run during install.
       await this.run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], join(env.workdir, 'apps/web'));
       await this.run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], join(env.workdir, 'services/api'));
@@ -77,6 +94,7 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
     try {
       await admin.connect();
       await admin.query(`DROP DATABASE IF EXISTS ${dbName(env.runId)} WITH (FORCE)`);
+      await admin.query(`DROP ROLE IF EXISTS ${dbName(env.runId)}`);
     } finally {
       await admin.end().catch(() => undefined);
     }
@@ -84,9 +102,12 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
     await rm(env.workdir, { recursive: true, force: true });
   }
 
-  private databaseUrl(runId: string): string {
+  /** The run's own role and database; the admin credentials never go into this URL. */
+  private databaseUrl(runId: string, password: string): string {
     const url = new URL(this.adminUrl as string);
     url.pathname = `/${dbName(runId)}`;
+    url.username = dbName(runId);
+    url.password = password;
     return url.toString();
   }
 
@@ -94,7 +115,11 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
     const admin = new Client({ connectionString: this.adminUrl });
     await admin.connect();
     try {
-      await admin.query(`CREATE DATABASE ${dbName(env.runId)}`);
+      // The password is random hex, so it is safe as a literal. The role owns only this run's database.
+      const password = new URL(env.databaseUrl).password;
+      await admin.query(`CREATE ROLE ${dbName(env.runId)} LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE`);
+      await admin.query(`CREATE DATABASE ${dbName(env.runId)} OWNER ${dbName(env.runId)}`);
+      await admin.query(`REVOKE ALL ON DATABASE ${dbName(env.runId)} FROM PUBLIC`);
     } finally {
       await admin.end();
     }

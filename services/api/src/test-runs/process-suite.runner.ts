@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
+import { chownSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestEnvironment } from './environment.provisioner';
-import { sandboxEnv } from './sandbox-env';
+import { sandboxEnv, sandboxIdentity } from './sandbox-env';
 import type { Suite, SuiteOutcome, SuiteRunner } from './suite.runner';
 
 const SUITE_DIR: Record<Suite, string> = { web: 'apps/web', api: 'services/api' };
@@ -30,9 +31,15 @@ export class ProcessSuiteRunner implements SuiteRunner {
       const done = (result: SuiteOutcome['result'], failedTests = 0, detail?: string) =>
         resolve({ suite, result, failedTests, detail });
       // Allowlisted environment only: no API secrets and no insecure header-identity flags.
+      const home = join(env.workdir, '.home');
+      mkdirSync(home, { recursive: true });
+      const identity = sandboxIdentity();
+      if (identity) chownSync(home, identity.uid, identity.gid);
       const child = spawn(this.command, this.args, {
         cwd: join(env.workdir, SUITE_DIR[suite]),
+        ...identity,
         env: sandboxEnv({
+          HOME: home,
           DATABASE_URL: env.databaseUrl,
           WEB_PORT: String(env.webPort),
           API_PORT: String(env.apiPort),

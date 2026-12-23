@@ -59,6 +59,22 @@ describe.skipIf(!url)('PgEnvironmentProvisioner (set TEST_DATABASE_URL to run)',
     for (const env of made) await provisioner.destroy(env);
   });
 
+  it('gives the suites their own role, never the admin credentials', async () => {
+    const env = await provisioner.create(id(), 'main');
+    made.push(env);
+    const admin = new URL(url as string);
+    const own = new URL(env.databaseUrl);
+    expect(own.username).not.toBe(admin.username);
+    expect(own.password).not.toBe(admin.password);
+    const [{ rolcreatedb, rolsuper }] = await rows(
+      env.databaseUrl,
+      `SELECT rolcreatedb, rolsuper FROM pg_roles WHERE rolname = current_user`,
+    );
+    expect({ rolcreatedb, rolsuper }).toEqual({ rolcreatedb: false, rolsuper: false });
+    await provisioner.destroy(env);
+    expect(await rows(url as string, `SELECT 1 FROM pg_roles WHERE rolname = '${own.username}'`)).toEqual([]);
+  });
+
   it('a second environment holds only the seeded data (AC4)', async () => {
     const a = await provisioner.create(id(), 'main');
     made.push(a);
