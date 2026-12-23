@@ -14,6 +14,17 @@ describe('TechniciansShell', () => {
     expect(screen.queryByText('Account')).not.toBeInTheDocument()
   })
 
+  it('highlights Items and links it to the calculator when current is items', () => {
+    render(
+      <TechniciansShell current="items">
+        <p>x</p>
+      </TechniciansShell>,
+    )
+    expect(screen.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Items' })).toHaveAttribute('href', '#/calculator')
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current')
+  })
+
   it('toggles the navigation from the menu button', () => {
     render(
       <TechniciansShell>

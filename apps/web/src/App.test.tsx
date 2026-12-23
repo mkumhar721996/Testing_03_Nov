@@ -19,6 +19,12 @@ describe('App', () => {
     expect(await screen.findByText('Jordan Davies')).toBeInTheDocument()
   })
 
+  it('opens the calculator at #/calculator', () => {
+    window.location.hash = '#/calculator'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Calculator' })).toBeInTheDocument()
+  })
+
   it('opens the Add reading form from the dashboard (AC2)', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Add reading' }))
