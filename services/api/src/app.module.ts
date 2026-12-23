@@ -16,6 +16,9 @@ import { AdminGuard } from './technicians/admin.guard';
 import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
 import { TechniciansController } from './technicians/technicians.controller';
+import { PgTriageRepository } from './triage/pg-triage.repository';
+import { TriageController } from './triage/triage.controller';
+import { TRIAGE_REPOSITORY } from './triage/triage.repository';
 import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './spin/spin.service';
 
 @Module({
@@ -25,6 +28,7 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    TriageController,
   ],
   providers: [
     AdminGuard,
@@ -45,6 +49,15 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
           throw new Error('DATABASE_URL is required to hold technicians');
         }
         return new PgTechnicianRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
+    {
+      provide: TRIAGE_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold labelled test failures');
+        }
+        return new PgTriageRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
       },
     },
     {
