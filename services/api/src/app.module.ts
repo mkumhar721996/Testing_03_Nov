@@ -1,5 +1,11 @@
+import { resolve } from 'node:path';
 import { Module } from '@nestjs/common';
 import { Pool } from 'pg';
+import { PgTestFixRepository } from './test-maintenance/pg-test-fix.repository';
+import { FileSystemTestFileAccess, TEST_FILE_ACCESS } from './test-maintenance/test-file.access';
+import { TEST_FIX_REPOSITORY } from './test-maintenance/test-fix.repository';
+import { TestMaintenanceController } from './test-maintenance/test-maintenance.controller';
+import { ARTIFACTS_BASE_URL, TestMaintenanceService } from './test-maintenance/test-maintenance.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CAPACITY_REPOSITORY } from './capacity/capacity.repository';
 import { CapacityService } from './capacity/capacity.service';
@@ -25,9 +31,26 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    TestMaintenanceController,
   ],
   providers: [
     AdminGuard,
+    TestMaintenanceService,
+    { provide: ARTIFACTS_BASE_URL, useFactory: () => process.env.TEST_ARTIFACTS_BASE_URL ?? '' },
+    {
+      provide: TEST_FILE_ACCESS,
+      useFactory: () =>
+        new FileSystemTestFileAccess(process.env.TEST_MAINTENANCE_REPO_ROOT ?? resolve(__dirname, '../../..')),
+    },
+    {
+      provide: TEST_FIX_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold proposed test fixes');
+        }
+        return new PgTestFixRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     CapacityService,
     {
       provide: CAPACITY_REPOSITORY,
