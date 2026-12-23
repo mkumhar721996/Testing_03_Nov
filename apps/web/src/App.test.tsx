@@ -13,6 +13,13 @@ afterEach(() => {
 })
 
 describe('App', () => {
+  it('opens the calculator with its session history at #/calculator', async () => {
+    window.location.hash = '#/calculator'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Calculator' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Session history' })).toBeInTheDocument()
+  })
+
   it('shows the health dashboard as the home screen (AC4)', async () => {
     render(<App />)
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
