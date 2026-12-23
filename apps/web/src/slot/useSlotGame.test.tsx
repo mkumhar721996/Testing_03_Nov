@@ -3,7 +3,7 @@ import { useSlotGame } from './useSlotGame'
 import { BetRejectedError, type SpinOutcome } from './spinApi'
 
 const grid = [0, 1, 2].map(() => ['S1', 'S2', 'S3', 'S4', 'S5']) as SpinOutcome['grid']
-const outcome = (totalWin: number): SpinOutcome => ({ grid, bet: 1, evaluation: { totalWin }, jackpotTrigger: false })
+const outcome = (totalWin: number): SpinOutcome => ({ spinId: 'spin-1', grid, bet: 1, evaluation: { totalWin }, jackpotTrigger: false })
 
 describe('useSlotGame', () => {
   it('starts at the lowest bet with last win 0 (AC10, AC12, AC13)', () => {
@@ -77,10 +77,83 @@ describe('useSlotGame', () => {
       await p
     })
     expect(result.current.spinning).toBe(false)
-    expect(result.current.canSpin).toBe(true)
-    expect(result.current.balance).toBe(1024)
+    expect(result.current.balance).toBe(999)
+    expect(result.current.pendingWin).toEqual({ spinId: 'spin-1', cents: 2500 })
+    expect(result.current.canSpin).toBe(false)
     expect(result.current.lastWin).toBe(25)
     expect(result.current.grid).toBe(grid)
+  })
+
+  describe('collect', () => {
+    const reply = { credited: 10, balance: 130, alreadyCollected: false }
+    async function winning(collect = vi.fn().mockResolvedValue(reply)) {
+      const spin = vi.fn().mockResolvedValue(outcome(10))
+      const hook = renderHook(() => useSlotGame(spin, { collect }))
+      await act(() => hook.result.current.spin())
+      return { ...hook, collect }
+    }
+
+    it('credits the win only after collect succeeds (AC1, AC5, AC6)', async () => {
+      const { result, collect } = await winning()
+      expect(result.current.balance).toBe(999)
+      await act(() => result.current.collect())
+      expect(collect).toHaveBeenCalledWith('spin-1', expect.any(String))
+      expect(result.current.balance).toBe(1009)
+      expect(result.current.pendingWin).toBeNull()
+      expect(result.current.collected).toBe(10)
+      expect(result.current.canSpin).toBe(true)
+    })
+
+    it('leaves a zero win with no pending win', async () => {
+      const spin = vi.fn().mockResolvedValue(outcome(0))
+      const { result } = renderHook(() => useSlotGame(spin))
+      await act(() => result.current.spin())
+      expect(result.current.pendingWin).toBeNull()
+      expect(result.current.canSpin).toBe(true)
+    })
+
+    it('changes nothing when collect fails (AC2, AC7, AC8)', async () => {
+      const { result } = await winning(vi.fn().mockRejectedValue(new Error('boom')))
+      await act(() => result.current.collect())
+      expect(result.current.balance).toBe(999)
+      expect(result.current.pendingWin).not.toBeNull()
+      expect(result.current.collectError).not.toBeNull()
+      expect(result.current.collected).toBeNull()
+    })
+
+    it('makes no second request after success (AC3)', async () => {
+      const { result, collect } = await winning()
+      await act(() => result.current.collect())
+      await act(() => result.current.collect())
+      expect(collect).toHaveBeenCalledTimes(1)
+      expect(result.current.balance).toBe(1009)
+    })
+
+    it('adds only what the server credited (AC3)', async () => {
+      const { result } = await winning(vi.fn().mockResolvedValue({ credited: 0, balance: 130, alreadyCollected: true }))
+      await act(() => result.current.collect())
+      expect(result.current.balance).toBe(999)
+      expect(result.current.pendingWin).toBeNull()
+    })
+
+    it('credits once after a failed attempt (AC9)', async () => {
+      const collect = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(reply)
+      const { result } = await winning(collect)
+      await act(() => result.current.collect())
+      await act(() => result.current.collect())
+      expect(result.current.balance).toBe(1009)
+      expect(result.current.collectError).toBeNull()
+    })
+
+    it('locks the bet while a win is pending and clears the banner on the next spin', async () => {
+      const { result } = await winning()
+      expect(result.current.canBetUp).toBe(false)
+      expect(result.current.canBetDown).toBe(false)
+      await act(() => result.current.collect())
+      expect(result.current.collected).toBe(10)
+      await act(() => result.current.spin())
+      expect(result.current.collected).toBeNull()
+    })
   })
 
   it('restores the balance when the request fails', async () => {
@@ -146,8 +219,10 @@ describe('useSlotGame', () => {
 
   it('keeps money exact to the cent', async () => {
     const spin = vi.fn().mockResolvedValue(outcome(0.1))
-    const { result } = renderHook(() => useSlotGame(spin, { startBalance: 1.2 }))
+    const collect = vi.fn().mockResolvedValue({ credited: 0.1, balance: 0, alreadyCollected: false })
+    const { result } = renderHook(() => useSlotGame(spin, { startBalance: 1.2, collect }))
     await act(() => result.current.spin())
+    await act(() => result.current.collect())
     expect(result.current.balance).toBe(0.3)
   })
 })

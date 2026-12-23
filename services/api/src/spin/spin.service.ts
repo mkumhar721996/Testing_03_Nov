@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { PLAYER_REPOSITORY, type PlayerRepository } from '../player/player.repository';
 import { validateBet } from './bet.validator';
 import { JackpotPolicy } from './jackpot.handoff';
@@ -13,6 +13,7 @@ export const JACKPOT_POLICY = 'JACKPOT_POLICY';
 export const GRID_GENERATOR = 'GRID_GENERATOR';
 
 export interface SpinOutcome {
+  spinId: string;
   grid: Grid;
   bet: number;
   evaluation: SpinResult;
@@ -39,9 +40,10 @@ export class SpinService {
     const handoff = this.policy.decide(grid, bet);
     // Evaluated once so the stored win and the returned win cannot differ.
     const evaluation = evaluateSpin(grid, bet);
+    const spinId = randomUUID();
     await this.repo.saveWithJackpot(
       {
-        id: randomUUID(),
+        id: spinId,
         playerId,
         bet,
         grid,
@@ -51,6 +53,21 @@ export class SpinService {
       },
       handoff,
     );
-    return { grid, bet, evaluation, jackpotTrigger: handoff.trigger };
+    return { spinId, grid, bet, evaluation, jackpotTrigger: handoff.trigger };
+  }
+
+  /** Pays out the spin's stored win once; a repeat answers credited 0. */
+  async collect(
+    playerId: string,
+    spinId: string,
+  ): Promise<{ credited: number; balance: number; alreadyCollected: boolean }> {
+    const result = await this.repo.collectWin(playerId, spinId);
+    if (result.status === 'not-found') {
+      throw new NotFoundException('There is no win to collect for that spin.');
+    }
+    if (result.status === 'already-collected') {
+      return { credited: 0, balance: result.balance, alreadyCollected: true };
+    }
+    return { credited: result.credited, balance: result.balance, alreadyCollected: false };
   }
 }

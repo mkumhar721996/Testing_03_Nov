@@ -1,4 +1,4 @@
-import { BetRejectedError, getGuestId, postSpin } from './spinApi'
+import { BetRejectedError, getGuestId, postCollect, postSpin } from './spinApi'
 
 beforeEach(() => vi.stubEnv('VITE_API_BASE_URL', ''))
 afterEach(() => {
@@ -34,5 +34,28 @@ describe('spinApi', () => {
     const err = await postSpin(10, 'g').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(BetRejectedError)
     expect((err as Error).message).toBe(message)
+  })
+})
+
+describe('postCollect', () => {
+  it('POSTs to the spin collect path with the guest id header', async () => {
+    const reply = { credited: 10, balance: 130, alreadyCollected: false }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reply }))
+    await expect(postCollect('abc', 'g')).resolves.toEqual(reply)
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/spin\/abc\/collect$/),
+      expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'x-guest-id': 'g' }) }),
+    )
+  })
+
+  it('throws on a non-ok status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+    await expect(postCollect('abc', 'g')).rejects.toThrow('Collect failed: 404')
+  })
+
+  it('carries the spin id on a spin result', async () => {
+    const outcome = { spinId: 's1', grid: [], bet: 1, evaluation: { totalWin: 0 }, jackpotTrigger: false }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => outcome }))
+    expect((await postSpin(1, 'g')).spinId).toBe('s1')
   })
 })
