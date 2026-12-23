@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SlotCapacityPage } from './capacity/SlotCapacityPage'
+import { CalculatorPage } from './calculator/CalculatorPage'
 import { DashboardPage } from './dashboard/DashboardPage'
 import { SlotGamePage } from './slot/SlotGamePage'
 import { TechnicianProfilePage } from './technicians/TechnicianProfilePage'
@@ -7,6 +8,7 @@ import { TechniciansPage } from './technicians/TechniciansPage'
 
 const ADD_READING = '#/readings/new'
 const BOOK_APPOINTMENT = '#/appointments/new'
+const CALCULATOR = '#/calculator'
 const SLOT_GAME = '#/slot'
 const TECHNICIANS = '#/technicians'
 const SLOT_CAPACITY = '#/settings/slot-capacity'
@@ -29,6 +31,7 @@ const landings: Record<string, string> = {
 
 export default function App() {
   const route = useRoute()
+  if (route === CALCULATOR) return <CalculatorPage />
   if (route === SLOT_GAME) return <SlotGamePage />
   if (route === TECHNICIANS) return <TechniciansPage />
   if (route.startsWith(`${TECHNICIANS}/`)) {
