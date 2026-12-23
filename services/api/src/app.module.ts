@@ -5,6 +5,9 @@ import { CAPACITY_REPOSITORY } from './capacity/capacity.repository';
 import { CapacityService } from './capacity/capacity.service';
 import { PgCapacityRepository } from './capacity/pg-capacity.repository';
 import { HealthController } from './health/health.controller';
+import { OrganizationController } from './organization/organization.controller';
+import { ORGANIZATION_REPOSITORY } from './organization/organization.repository';
+import { PgOrganizationRepository } from './organization/pg-organization.repository';
 import { BalanceController } from './player/balance.controller';
 import { PgPlayerRepository } from './player/pg-player.repository';
 import { PLAYER_REPOSITORY } from './player/player.repository';
@@ -25,9 +28,19 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     BalanceController,
     CapacityController,
     TechniciansController,
+    OrganizationController,
   ],
   providers: [
     AdminGuard,
+    {
+      provide: ORGANIZATION_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold organizations');
+        }
+        return new PgOrganizationRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
     CapacityService,
     {
       provide: CAPACITY_REPOSITORY,
