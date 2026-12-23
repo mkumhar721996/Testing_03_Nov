@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TestEnvironment } from './environment.provisioner';
 import { ProcessSuiteRunner } from './process-suite.runner';
 
@@ -23,6 +23,21 @@ describe('ProcessSuiteRunner', () => {
       if (!ok) process.exit(2);
       console.log(JSON.stringify({ stats: { expected: 1, unexpected: 0 } }));`;
     expect(await node(script).run('api', envWithDirs())).toMatchObject({ suite: 'api', result: 'passed' });
+  });
+
+  it('does not pass the API secrets to the suite', async () => {
+    vi.stubEnv('GITHUB_TOKEN', 'fake-github-token');
+    vi.stubEnv('TEST_RUN_ADMIN_DATABASE_URL', 'postgres://fake/admin');
+    vi.stubEnv('TEST_RUN_WEBHOOK_SECRET', 'fake-secret');
+    const script = `
+      const leaked = ['GITHUB_TOKEN', 'TEST_RUN_ADMIN_DATABASE_URL', 'TEST_RUN_WEBHOOK_SECRET'].some((k) => k in process.env);
+      if (leaked) process.exit(2);
+      console.log(JSON.stringify({ stats: { unexpected: 0 } }));`;
+    try {
+      expect((await node(script).run('api', envWithDirs())).result).toBe('passed');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('spawns the e2e script in the web package with its port', async () => {

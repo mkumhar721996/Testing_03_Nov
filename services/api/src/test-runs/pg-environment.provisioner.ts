@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Client } from 'pg';
 import type { EnvironmentProvisioner, TestEnvironment } from './environment.provisioner';
+import { sandboxEnv } from './sandbox-env';
 
 const execFileAsync = promisify(execFile);
 const RUN_ID = /^[0-9a-f]{32}$/;
@@ -15,7 +16,7 @@ const SETUP_TIMEOUT_MS = 600_000;
 export type CommandRunner = (cmd: string, args: string[], cwd: string) => Promise<void>;
 
 const runCommand: CommandRunner = async (cmd, args, cwd) => {
-  await execFileAsync(cmd, args, { cwd, timeout: SETUP_TIMEOUT_MS, maxBuffer: 10_000_000 });
+  await execFileAsync(cmd, args, { cwd, env: sandboxEnv(), timeout: SETUP_TIMEOUT_MS, maxBuffer: 10_000_000 });
 };
 
 export interface ProvisionerOptions {
@@ -55,9 +56,12 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
       webPort: 0,
     };
     try {
+      // A pull request head may not be in the local repository yet.
+      await this.run('git', ['fetch', '--no-tags', 'origin'], this.repoDir).catch(() => undefined);
       await this.run('git', ['worktree', 'add', '--detach', env.workdir, ref], this.repoDir);
-      await this.run('pnpm', ['install', '--frozen-lockfile'], join(env.workdir, 'apps/web'));
-      await this.run('pnpm', ['install', '--frozen-lockfile'], join(env.workdir, 'services/api'));
+      // Lifecycle scripts of the ref under test are not run during install.
+      await this.run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], join(env.workdir, 'apps/web'));
+      await this.run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], join(env.workdir, 'services/api'));
       await this.createDatabase(env);
       [env.apiPort, env.webPort] = await Promise.all([freePort(), freePort()]);
       return env;

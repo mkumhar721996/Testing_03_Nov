@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import type { TestEnvironment } from './environment.provisioner';
+import { sandboxEnv } from './sandbox-env';
 import type { Suite, SuiteOutcome, SuiteRunner } from './suite.runner';
 
 const SUITE_DIR: Record<Suite, string> = { web: 'apps/web', api: 'services/api' };
@@ -28,17 +29,15 @@ export class ProcessSuiteRunner implements SuiteRunner {
     return new Promise((resolve) => {
       const done = (result: SuiteOutcome['result'], failedTests = 0, detail?: string) =>
         resolve({ suite, result, failedTests, detail });
-      // The insecure header-identity flags must never be on in a run.
-      const { ALLOW_INSECURE_HEADER_IDENTITY: _a, ALLOW_INSECURE_ADMIN_HEADER: _b, ...base } = process.env;
+      // Allowlisted environment only: no API secrets and no insecure header-identity flags.
       const child = spawn(this.command, this.args, {
         cwd: join(env.workdir, SUITE_DIR[suite]),
-        env: {
-          ...base,
+        env: sandboxEnv({
           DATABASE_URL: env.databaseUrl,
           WEB_PORT: String(env.webPort),
           API_PORT: String(env.apiPort),
           CI: 'true',
-        },
+        }),
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });

@@ -36,11 +36,11 @@ afterEach(async () => {
 
 const authed = { authorization: 'Bearer fake-token', 'content-type': 'application/json' };
 const sign = (body: string, secret = SECRET) => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
-const payload = (action: string) =>
+const payload = (action: string, headRepo = 'o/r') =>
   JSON.stringify({
     action,
     number: 7,
-    pull_request: { head: { sha: 'abc123' } },
+    pull_request: { head: { sha: 'abc123', repo: { full_name: headRepo } } },
     repository: { full_name: 'o/r' },
   });
 const webhook = (body: string, signature?: string) =>
@@ -98,6 +98,13 @@ describe('TestRunsController', () => {
     const res = await webhook(body, sign(body));
     expect(res.status).toBe(202);
     expect(service.start).toHaveBeenCalledWith({ trigger: 'change', ref: 'abc123', changeId: '7', repository: 'o/r' });
+  });
+
+  it('a pull request from a fork is not run', async () => {
+    const body = payload('opened', 'attacker/r');
+    const res = await webhook(body, sign(body));
+    expect(res.status).toBe(200);
+    expect(service.start).not.toHaveBeenCalled();
   });
 
   it('a bad signature is refused (AC2)', async () => {

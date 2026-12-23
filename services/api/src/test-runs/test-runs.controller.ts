@@ -26,7 +26,7 @@ const STARTING_ACTIONS = ['opened', 'synchronize', 'reopened'];
 interface PullRequestEvent {
   action?: string;
   number?: number;
-  pull_request?: { head?: { sha?: string } };
+  pull_request?: { head?: { sha?: string; repo?: { full_name?: string } | null } };
   repository?: { full_name?: string };
 }
 
@@ -71,6 +71,11 @@ export class TestRunsController {
     const repository = event.repository?.full_name;
     if (!sha || !REF.test(sha) || !repository || !REPOSITORY.test(repository) || typeof event.number !== 'number') {
       throw new BadRequestException('The pull request payload is incomplete');
+    }
+    // Only same-repository heads are trusted to run; a fork's code never executes on this host.
+    if (event.pull_request?.head?.repo?.full_name !== repository) {
+      res.status(200);
+      return { ignored: 'untrusted_head' };
     }
     const run = await this.service.start({ trigger: 'change', ref: sha, changeId: String(event.number), repository });
     res.status(202);
