@@ -16,9 +16,17 @@ describe('sandboxEnv', () => {
 });
 
 describe('sandboxIdentity', () => {
-  it('is undefined when not configured', () => {
+  it('fails closed when not configured', () => {
     vi.stubEnv('TEST_RUN_SANDBOX_UID', '');
     vi.stubEnv('TEST_RUN_SANDBOX_GID', '');
+    vi.stubEnv('TEST_RUN_ALLOW_UNSANDBOXED', '');
+    expect(() => sandboxIdentity()).toThrow('refusing to run');
+  });
+
+  it('is undefined only with the explicit opt-out', () => {
+    vi.stubEnv('TEST_RUN_SANDBOX_UID', '');
+    vi.stubEnv('TEST_RUN_SANDBOX_GID', '');
+    vi.stubEnv('TEST_RUN_ALLOW_UNSANDBOXED', 'true');
     expect(sandboxIdentity()).toBeUndefined();
   });
 

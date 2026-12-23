@@ -63,6 +63,7 @@ export class PgEnvironmentProvisioner implements EnvironmentProvisioner {
     // The runId becomes part of an identifier in SQL, so it is checked before anything else happens.
     if (!RUN_ID.test(runId)) throw new Error('runId must be 32 lowercase hex characters');
     if (!this.adminUrl) throw new Error('TEST_RUN_ADMIN_DATABASE_URL is not set');
+    sandboxIdentity(); // fails closed before anything is created
     const env: TestEnvironment = {
       runId,
       workdir: join(this.workRoot, runId),

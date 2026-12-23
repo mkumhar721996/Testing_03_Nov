@@ -32,9 +32,14 @@ export class ProcessSuiteRunner implements SuiteRunner {
         resolve({ suite, result, failedTests, detail });
       // Allowlisted environment only: no API secrets and no insecure header-identity flags.
       const home = join(env.workdir, '.home');
-      mkdirSync(home, { recursive: true });
-      const identity = sandboxIdentity();
-      if (identity) chownSync(home, identity.uid, identity.gid);
+      let identity: ReturnType<typeof sandboxIdentity>;
+      try {
+        identity = sandboxIdentity();
+        mkdirSync(home, { recursive: true });
+        if (identity) chownSync(home, identity.uid, identity.gid);
+      } catch (err) {
+        return done('errored', 0, err instanceof Error ? err.message : String(err));
+      }
       const child = spawn(this.command, this.args, {
         cwd: join(env.workdir, SUITE_DIR[suite]),
         ...identity,

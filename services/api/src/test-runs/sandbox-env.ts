@@ -23,12 +23,18 @@ export interface SandboxIdentity {
 /**
  * The unprivileged OS user that code from the ref under test runs as (TEST_RUN_SANDBOX_UID and
  * TEST_RUN_SANDBOX_GID). Running as a different user keeps that code from reading the API process's
- * environment through /proc or the API user's files. Undefined when not configured.
+ * environment through /proc or the API user's files. Fails closed: throws when they are not set, unless
+ * TEST_RUN_ALLOW_UNSANDBOXED=true is set explicitly (local development only), which returns undefined.
  */
 export function sandboxIdentity(): SandboxIdentity | undefined {
   const uid = Number(process.env.TEST_RUN_SANDBOX_UID);
   const gid = Number(process.env.TEST_RUN_SANDBOX_GID);
-  if (!process.env.TEST_RUN_SANDBOX_UID || !process.env.TEST_RUN_SANDBOX_GID) return undefined;
+  if (!process.env.TEST_RUN_SANDBOX_UID || !process.env.TEST_RUN_SANDBOX_GID) {
+    if (process.env.TEST_RUN_ALLOW_UNSANDBOXED === 'true') return undefined;
+    throw new Error(
+      'TEST_RUN_SANDBOX_UID and TEST_RUN_SANDBOX_GID are not set: refusing to run code from the ref as the API user',
+    );
+  }
   if (!Number.isInteger(uid) || !Number.isInteger(gid) || uid <= 0 || gid <= 0) {
     throw new Error('TEST_RUN_SANDBOX_UID and TEST_RUN_SANDBOX_GID must be positive integers');
   }

@@ -13,7 +13,9 @@ One request runs both Playwright suites (`apps/web` and `services/api`) in a fre
 
 | Variable | Meaning | When unset |
 | --- | --- | --- |
-| `TEST_RUN_ADMIN_DATABASE_URL` | PostgreSQL connection whose role may `CREATE DATABASE` | every run ends `errored` |
+| `TEST_RUN_ADMIN_DATABASE_URL` | PostgreSQL connection whose role may `CREATE DATABASE` and `CREATE ROLE` (each run gets its own role and database) | every run ends `errored` |
+| `TEST_RUN_SANDBOX_UID`, `TEST_RUN_SANDBOX_GID` | Unprivileged OS user that installs and suites run as, so the code under test cannot read the API's secrets through `/proc`. The API process must be able to switch to it and `chown` to it (root or `CAP_SETUID`/`CAP_CHOWN`); `TEST_RUN_WORKDIR` must be traversable by it | every run ends `errored` |
+| `TEST_RUN_ALLOW_UNSANDBOXED` | `true` runs the code under test as the API user. Local development only: never set it where the API holds real secrets | not allowed |
 | `TEST_RUN_WORKDIR` | Where per-run checkouts go | the OS temp directory |
 | `TEST_RUN_TIMEOUT_MS` | Time limit per suite | `300000` |
 | `TEST_RUN_API_TOKEN` | Bearer token for the run routes | the run routes refuse everything |

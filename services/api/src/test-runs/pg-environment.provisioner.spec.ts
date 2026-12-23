@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from 'pg';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PgEnvironmentProvisioner } from './pg-environment.provisioner';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -44,6 +44,25 @@ describe('PgEnvironmentProvisioner', () => {
     expect(calls).toEqual([]);
   });
 
+  it('rejects without a sandbox user, running nothing', async () => {
+    vi.stubEnv('TEST_RUN_ALLOW_UNSANDBOXED', '');
+    vi.stubEnv('TEST_RUN_SANDBOX_UID', '');
+    vi.stubEnv('TEST_RUN_SANDBOX_GID', '');
+    const calls: string[] = [];
+    const provisioner = new PgEnvironmentProvisioner({
+      adminUrl: 'postgres://fake/postgres',
+      workRoot: tmpdir(),
+      repoDir: repoRoot,
+      run: async (cmd) => void calls.push(cmd),
+    });
+    try {
+      await expect(provisioner.create('a'.repeat(32), 'main')).rejects.toThrow('TEST_RUN_SANDBOX_UID');
+      expect(calls).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('rejects when no admin database is configured', async () => {
     const provisioner = new PgEnvironmentProvisioner({ adminUrl: undefined, workRoot: tmpdir(), repoDir: repoRoot, run: fakeRun });
     await expect(provisioner.create('a'.repeat(32), 'main')).rejects.toThrow('TEST_RUN_ADMIN_DATABASE_URL');
@@ -55,7 +74,9 @@ describe.skipIf(!url)('PgEnvironmentProvisioner (set TEST_DATABASE_URL to run)',
   const provisioner = new PgEnvironmentProvisioner({ adminUrl: url, workRoot, repoDir: repoRoot, run: fakeRun });
   const id = () => [...Array(32)].map(() => Math.floor(Math.random() * 16).toString(16)).join('');
   const made: Awaited<ReturnType<typeof provisioner.create>>[] = [];
+  beforeAll(() => vi.stubEnv('TEST_RUN_ALLOW_UNSANDBOXED', 'true'));
   afterAll(async () => {
+    vi.unstubAllEnvs();
     for (const env of made) await provisioner.destroy(env);
   });
 

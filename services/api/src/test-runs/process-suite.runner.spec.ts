@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TestEnvironment } from './environment.provisioner';
 import { ProcessSuiteRunner } from './process-suite.runner';
 
@@ -16,6 +16,18 @@ function envWithDirs(): TestEnvironment {
 const node = (script: string) => new ProcessSuiteRunner({ command: process.execPath, args: ['-e', script] });
 
 describe('ProcessSuiteRunner', () => {
+  beforeEach(() => vi.stubEnv('TEST_RUN_ALLOW_UNSANDBOXED', 'true'));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('ends errored without a sandbox user, running nothing', async () => {
+    vi.stubEnv('TEST_RUN_ALLOW_UNSANDBOXED', '');
+    vi.stubEnv('TEST_RUN_SANDBOX_UID', '');
+    vi.stubEnv('TEST_RUN_SANDBOX_GID', '');
+    const outcome = await node(`process.exit(0)`).run('api', envWithDirs());
+    expect(outcome.result).toBe('errored');
+    expect(outcome.detail).toContain('TEST_RUN_SANDBOX_UID');
+  });
+
   it('spawns the e2e script in the API package with its database and port (AC9)', async () => {
     const script = `
       const ok = process.cwd().endsWith('services/api') && process.env.DATABASE_URL === 'postgres://fake/db'
