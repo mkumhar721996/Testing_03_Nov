@@ -1,10 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import type { JackpotHandoff, JackpotPolicy } from './jackpot.handoff';
 import type { PlayerRepository } from '../player/player.repository';
 import type { Grid } from './spin.constants';
 import type { SpinRecord } from './spin.record';
-import type { SpinRepository } from './spin.repository';
+import type { CollectResult, SpinRepository } from './spin.repository';
 import { SpinService } from './spin.service';
 
 const GUEST_ID = '6f1c1c0e-5a0e-4a63-9a3b-2f1d7a1e8c11';
@@ -19,6 +19,16 @@ class MemoryRepo implements SpinRepository {
   }
   async findByPlayer(playerId: string) {
     return this.saved.filter((r) => r.playerId === playerId);
+  }
+  collected = new Set<string>();
+  balance = 100;
+  async collectWin(playerId: string, spinId: string): Promise<CollectResult> {
+    const rec = this.saved.find((r) => r.id === spinId && r.playerId === playerId);
+    if (!rec || rec.totalWin <= 0) return { status: 'not-found' };
+    if (this.collected.has(spinId)) return { status: 'already-collected', balance: this.balance };
+    this.collected.add(spinId);
+    this.balance += rec.totalWin;
+    return { status: 'credited', credited: rec.totalWin, balance: this.balance };
   }
 }
 
@@ -115,5 +125,37 @@ describe('SpinService', () => {
     const { service, repo } = setup({ balance: 10 });
     await expect(service.spin('guest-1', 10)).resolves.toMatchObject({ bet: 10 });
     expect(repo.saved).toHaveLength(1);
+  });
+
+  describe('collect', () => {
+    const winning: Grid = [0, 1, 2].map(() => Array(5).fill('S3')) as Grid;
+    function winSetup() {
+      const repo = new MemoryRepo();
+      const policy: JackpotPolicy = { decide: () => ({ pool: 'p', contribution: 0, trigger: false }) };
+      const service = new SpinService(repo, policy, () => winning, { getBalance: async () => 100 } as PlayerRepository);
+      return { repo, service };
+    }
+
+    it('returns the spin id from spin()', async () => {
+      const { service, repo } = winSetup();
+      const out = await service.spin('guest-1', 10);
+      expect(out.spinId).toBe(repo.saved[0].id);
+    });
+
+    it('credits a win once and credits nothing on a repeat (AC3)', async () => {
+      const { service } = winSetup();
+      const out = await service.spin('guest-1', 10);
+      const first = await service.collect('guest-1', out.spinId);
+      const again = await service.collect('guest-1', out.spinId);
+      expect(first).toMatchObject({ credited: out.evaluation.totalWin, alreadyCollected: false });
+      expect(again).toEqual({ credited: 0, balance: first.balance, alreadyCollected: true });
+    });
+
+    it('answers not found for an unknown spin or another player', async () => {
+      const { service } = winSetup();
+      const out = await service.spin('guest-1', 10);
+      await expect(service.collect('guest-2', out.spinId)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.collect('guest-1', 'nope')).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 });

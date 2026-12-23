@@ -2,6 +2,7 @@ import { getGuestId } from '../balance/guestId'
 import type { ApiSymbol } from './symbols'
 
 export interface SpinOutcome {
+  spinId: string
   grid: ApiSymbol[][]
   bet: number
   evaluation: { totalWin: number }
@@ -27,4 +28,21 @@ export async function postSpin(bet: number, guestId: string, signal?: AbortSigna
   }
   if (!res.ok) throw new Error(`Spin failed: ${res.status}`)
   return (await res.json()) as SpinOutcome
+}
+
+export interface CollectOutcome {
+  credited: number
+  balance: number
+  alreadyCollected: boolean
+}
+
+export async function postCollect(spinId: string, guestId: string, signal?: AbortSignal): Promise<CollectOutcome> {
+  const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+  const res = await fetch(`${base}/spin/${spinId}/collect`, {
+    method: 'POST',
+    headers: { 'x-guest-id': guestId },
+    signal,
+  })
+  if (!res.ok) throw new Error(`Collect failed: ${res.status}`)
+  return (await res.json()) as CollectOutcome
 }

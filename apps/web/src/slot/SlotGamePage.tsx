@@ -2,18 +2,22 @@ import { BetControl } from '../components/BetControl'
 import { ReelGrid } from './ReelGrid'
 import { TopBar } from './TopBar'
 import { BET_STEPS, useSlotGame } from './useSlotGame'
-import type { SpinOutcome } from './spinApi'
+import type { CollectOutcome, SpinOutcome } from './spinApi'
 
 const GAME_NAME = 'Wheels Go round Tiger'
 
 interface SlotGamePageProps {
   spin?: (bet: number, guestId: string) => Promise<SpinOutcome>
+  collect?: (spinId: string, guestId: string) => Promise<CollectOutcome>
   freeGamesActive?: boolean
+  startBalance?: number
 }
 
-export function SlotGamePage({ spin, freeGamesActive = false }: SlotGamePageProps) {
-  const game = useSlotGame(spin, { freeGamesActive })
-  const lowBalance = !game.spinning && game.balance < BET_STEPS[0]
+export function SlotGamePage({ spin, collect, freeGamesActive = false, startBalance }: SlotGamePageProps) {
+  const game = useSlotGame(spin, { freeGamesActive, collect, startBalance })
+  const pendingWin = (game.pendingWin?.cents ?? 0) / 100
+  // A pending win must stay collectable, so it takes precedence over the low-balance notice.
+  const lowBalance = !game.spinning && !game.pendingWin && game.balance < BET_STEPS[0]
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-bg-muted)] text-[var(--color-fg)]">
@@ -67,6 +71,43 @@ export function SlotGamePage({ spin, freeGamesActive = false }: SlotGamePageProp
             <div className="alert alert-warning">
               Your balance of {game.balance.toFixed(2)} is below the lowest bet of {BET_STEPS[0].toFixed(2)}. Spin is
               off until your balance covers a bet.
+            </div>
+          ) : game.pendingWin ? (
+            <div className="stack">
+              <div className="alert alert-warning" role="status" data-wf-id="win-banner">
+                You won {pendingWin.toFixed(2)}. Collect it before you spin again.
+              </div>
+              {game.collectError && (
+                <div className="alert alert-danger" role="alert" data-wf-id="collect-error">
+                  The win could not be collected. Your win is still waiting. Try again.
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-[var(--space-3)]">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  data-wf-id={game.collectError ? 'retry-collect' : 'collect'}
+                  disabled={game.collecting}
+                  onClick={() => void game.collect()}
+                >
+                  {game.collecting && <span className="spinner" aria-hidden="true" />}
+                  {game.collecting ? 'Collecting' : game.collectError ? 'Try again' : `Collect ${pendingWin.toFixed(2)}`}
+                </button>
+                <p className="text-[length:var(--font-size-sm)] text-[var(--color-fg-muted)]">
+                  {game.collectError
+                    ? `Your balance is still ${game.balance.toFixed(2)}. Spin stays off until the ${pendingWin.toFixed(2)} win is collected.`
+                    : 'Spin is off until you collect.'}
+                </p>
+              </div>
+            </div>
+          ) : game.collected !== null ? (
+            <div className="stack">
+              <div className="alert alert-success" role="status" data-wf-id="collected-banner">
+                {game.collected.toFixed(2)} added to your balance.
+              </div>
+              <p className="text-[length:var(--font-size-sm)] text-[var(--color-fg-muted)]">
+                This win is collected. Collecting it again will not add credits.
+              </p>
             </div>
           ) : (
             <p className="text-[length:var(--font-size-sm)] text-[var(--color-fg-muted)]">
