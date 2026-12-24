@@ -34,3 +34,11 @@ One request runs both Playwright suites (`apps/web` and `services/api`) in a fre
 | `GITHUB_TOKEN` | Token allowed to write commit statuses | the outcome is logged, not posted |
 
 The host needs git, pnpm and the Playwright browsers. Apply `services/api/migrations/006_test_runs.sql` before deploying. To configure the GitHub webhook: payload URL `https://<api-host>/test-runs/changes`, content type `application/json`, the same secret as `TEST_RUN_WEBHOOK_SECRET`, event "Pull requests".
+
+## Test maintenance
+
+Both Playwright suites (`apps/web` and `services/api`) write a JSON report to `test-results/report.json` and keep a trace and screenshot for each failing test. A failing test is never re-run, so a test is not reported as unstable by the suites themselves.
+
+Post that report and a description of the product change (`{ ref, productChanged, changedFiles }`) to `POST /test-maintenance/runs`. Each failing test comes back as `test needs updating` (with a proposed one-line fix) or `possible product bug`, or as unstable, with its evidence. Only the admin role can call these routes. A proposed fix stays pending, and no test file changes, until an admin approves it at `POST /test-maintenance/fixes/:id/approve` (or rejects it at `.../reject`). Approval is refused with 409 when the line was edited since. The request body is limited to 100kb.
+
+Settings: `TEST_MAINTENANCE_REPO_ROOT` is the repository root where approved fixes are written (default: the repository root; only `*.spec.ts` files under `services/api/test/e2e`, `services/api/src` and `apps/web/e2e` are changed). `TEST_ARTIFACTS_BASE_URL` is the prefix of the trace and screenshot links (default empty, so links are the report's relative paths). The module also needs `DATABASE_URL` and migration `006_test_fix_proposals.sql`.
