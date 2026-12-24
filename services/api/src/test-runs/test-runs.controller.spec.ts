@@ -1,114 +1,130 @@
-import { randomUUID } from 'node:crypto';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { describe, expect, it } from 'vitest';
-import { IngestGuard } from './ingest.guard';
-import type { NewRun, StoredRun } from './test-run.model';
-import { TEST_RUN_REPOSITORY, type TestRunRepository } from './test-run.repository';
+import { createHmac } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RunRequestGuard } from './run-request.guard';
+import type { TestRun } from './test-run.model';
+import { TestRunService } from './test-run.service';
 import { TestRunsController } from './test-runs.controller';
 
-function fakeRepo(): TestRunRepository {
-  const runs: StoredRun[] = [];
-  return {
-    record: async (input: NewRun) => {
-      const stored = { id: randomUUID(), ...input };
-      runs.push(stored);
-      return stored;
-    },
-    latestForChange: async (changeId) =>
-      runs.filter((r) => r.changeId === changeId).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))[0] ?? null,
-    latestPerChange: async () => {
-      const latest = new Map<string, StoredRun>();
-      for (const r of runs) {
-        const cur = latest.get(r.changeId);
-        if (!cur || r.finishedAt > cur.finishedAt) latest.set(r.changeId, r);
-      }
-      return [...latest.values()].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
-    },
-  };
-}
+const run: TestRun = { id: 'r1', trigger: 'on_demand', ref: 'main', status: 'running', startedAt: new Date() };
+const SECRET = 'fake-webhook-secret';
 
-async function build() {
+let app: INestApplication;
+let base: string;
+const service = { start: vi.fn(), get: vi.fn() };
+
+beforeEach(async () => {
+  vi.stubEnv('TEST_RUN_API_TOKEN', 'fake-token');
+  vi.stubEnv('TEST_RUN_WEBHOOK_SECRET', SECRET);
+  service.start.mockReset().mockResolvedValue(run);
+  service.get.mockReset().mockResolvedValue(null);
   const moduleRef = await Test.createTestingModule({
     controllers: [TestRunsController],
-    providers: [IngestGuard, { provide: TEST_RUN_REPOSITORY, useValue: fakeRepo() }],
+    providers: [RunRequestGuard, { provide: TestRunService, useValue: service }],
   }).compile();
-  return moduleRef.get(TestRunsController);
-}
-
-const body = (kind: 'web_app' | 'api', finishedAt = '2026-12-23T14:12:00.000Z') => ({
-  changeTitle: 'Raise maximum bet',
-  branch: 'feature/x',
-  status: 'finished',
-  startedAt: '2026-12-23T14:10:00.000Z',
-  finishedAt,
-  stories: [
-    {
-      storyKey: 'STORY-1',
-      title: 'A story',
-      kind,
-      criteria: [
-        { text: 'ok', passed: true },
-        { text: 'bad', passed: false, failureMessage: 'boom' },
-      ],
-    },
-  ],
+  app = moduleRef.createNestApplication({ rawBody: true });
+  await app.listen(0);
+  base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 });
 
+afterEach(async () => {
+  await app.close();
+  vi.unstubAllEnvs();
+});
+
+const authed = { authorization: 'Bearer fake-token', 'content-type': 'application/json' };
+const sign = (body: string, secret = SECRET) => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
+const payload = (action: string, headRepo = 'o/r') =>
+  JSON.stringify({
+    action,
+    number: 7,
+    pull_request: { head: { sha: 'abc123', repo: { full_name: headRepo } } },
+    repository: { full_name: 'o/r' },
+  });
+const webhook = (body: string, signature?: string) =>
+  fetch(`${base}/test-runs/changes`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(signature ? { 'x-hub-signature-256': signature } : {}) },
+    body,
+  });
+
 describe('TestRunsController', () => {
-  it('GET proposed-changes/:changeId/runs/latest returns the latest run with stories and criteria', async () => {
-    const c = await build();
-    await c.ingest('142', body('web_app'));
-    const run = await c.latest('142');
-    expect(run.stories[0].outcome).toBe('failed');
-    expect(run.stories[0].criteria.map((x) => x.outcome)).toEqual(['passed', 'failed']);
-    expect(run.counts.criteriaFailed).toBe(1);
+  it('POST /test-runs starts one run for both suites and returns 202 running (AC1, AC3)', async () => {
+    const res = await fetch(`${base}/test-runs`, { method: 'POST', headers: authed, body: JSON.stringify({ ref: 'dev' }) });
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ id: 'r1', status: 'running' });
+    expect(service.start).toHaveBeenCalledTimes(1);
+    expect(service.start).toHaveBeenCalledWith({ trigger: 'on_demand', ref: 'dev' });
   });
 
-  it('GET proposed-changes/:changeId/runs/latest returns 404 when the change has no run', async () => {
-    const c = await build();
-    await expect(c.latest('none')).rejects.toBeInstanceOf(NotFoundException);
+  it('POST /test-runs defaults the ref to main', async () => {
+    await fetch(`${base}/test-runs`, { method: 'POST', headers: authed, body: '{}' });
+    expect(service.start).toHaveBeenCalledWith({ trigger: 'on_demand', ref: 'main' });
   });
 
-  it('POST then GET keeps a web_app story', async () => {
-    const c = await build();
-    await c.ingest('1', body('web_app'));
-    expect((await c.latest('1')).stories[0].kind).toBe('web_app');
+  it('POST /test-runs refuses a ref that looks like an option', async () => {
+    const res = await fetch(`${base}/test-runs`, { method: 'POST', headers: authed, body: '{"ref":"--upload-pack=x"}' });
+    expect(res.status).toBe(400);
+    expect(service.start).not.toHaveBeenCalled();
   });
 
-  it('POST then GET keeps an api story', async () => {
-    const c = await build();
-    await c.ingest('1', body('api'));
-    expect((await c.latest('1')).stories[0].kind).toBe('api');
+  it('POST /test-runs without the token is refused (AC3)', async () => {
+    const res = await fetch(`${base}/test-runs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(403);
+    expect(service.start).not.toHaveBeenCalled();
   });
 
-  it('POST of a could_not_run run is shown without a failure', async () => {
-    const c = await build();
-    await c.ingest('1', {
-      changeTitle: 'T',
-      status: 'could_not_run',
-      reason: 'did not start',
-      finishedAt: '2026-12-23T15:00:00.000Z',
-      stories: [{ storyKey: 'S', title: 'T', kind: 'api', criteria: [{ text: 'c' }] }],
-    });
-    const run = await c.latest('1');
-    expect(run).toMatchObject({ status: 'could_not_run', reason: 'did not start' });
-    expect(run.counts.storiesFailed).toBe(0);
-    expect(run.stories[0].criteria[0].outcome).toBe('not_run');
+  it('refuses everything while no token is configured', async () => {
+    vi.stubEnv('TEST_RUN_API_TOKEN', '');
+    const res = await fetch(`${base}/test-runs`, { method: 'POST', headers: { ...authed, authorization: 'Bearer ' }, body: '{}' });
+    expect(res.status).toBe(403);
   });
 
-  it('POST rejects an invalid run with 400 and the errors', async () => {
-    const c = await build();
-    await expect(c.ingest('1', { status: 'could_not_run' })).rejects.toBeInstanceOf(BadRequestException);
+  it('GET /test-runs/:id returns the status (AC6)', async () => {
+    service.get.mockResolvedValue({ ...run, status: 'passed', finishedAt: new Date() });
+    const res = await fetch(`${base}/test-runs/r1`, { headers: authed });
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe('passed');
   });
 
-  it('GET test-runs/latest returns one run per proposed change, newest first', async () => {
-    const c = await build();
-    await c.ingest('a', body('api', '2026-12-22T10:00:00.000Z'));
-    await c.ingest('a', body('api', '2026-12-22T11:00:00.000Z'));
-    await c.ingest('b', body('web_app', '2026-12-23T10:00:00.000Z'));
-    const runs = await c.latestPerChange();
-    expect(runs.map((r) => r.changeId)).toEqual(['b', 'a']);
-    expect(runs[1].finishedAt).toBe('2026-12-22T11:00:00.000Z');
+  it('GET /test-runs/:id answers 404 for an unknown id', async () => {
+    expect((await fetch(`${base}/test-runs/nope`, { headers: authed })).status).toBe(404);
+  });
+
+  it('a signed pull_request opened webhook starts a change run (AC2)', async () => {
+    const body = payload('opened');
+    const res = await webhook(body, sign(body));
+    expect(res.status).toBe(202);
+    expect(service.start).toHaveBeenCalledWith({ trigger: 'change', ref: 'abc123', changeId: '7', repository: 'o/r' });
+  });
+
+  it('a pull request from a fork is not run', async () => {
+    const body = payload('opened', 'attacker/r');
+    const res = await webhook(body, sign(body));
+    expect(res.status).toBe(200);
+    expect(service.start).not.toHaveBeenCalled();
+  });
+
+  it('a bad signature is refused (AC2)', async () => {
+    const body = payload('opened');
+    expect((await webhook(body, sign(body, 'other-secret'))).status).toBe(401);
+    expect((await webhook(body)).status).toBe(401);
+    expect(service.start).not.toHaveBeenCalled();
+  });
+
+  it('an unset secret is refused', async () => {
+    vi.stubEnv('TEST_RUN_WEBHOOK_SECRET', '');
+    const body = payload('opened');
+    expect((await webhook(body, sign(body, ''))).status).toBe(503);
+    expect(service.start).not.toHaveBeenCalled();
+  });
+
+  it('action closed is ignored', async () => {
+    const body = payload('closed');
+    const res = await webhook(body, sign(body));
+    expect(res.status).toBe(200);
+    expect(service.start).not.toHaveBeenCalled();
   });
 });

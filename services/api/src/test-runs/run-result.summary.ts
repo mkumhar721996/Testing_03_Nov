@@ -1,4 +1,4 @@
-import type { CriterionResult, Outcome, RunResult, StoredCriterion, StoredRun, StoryResult } from './test-run.model';
+import type { CriterionResult, Outcome, RunResult, StoredCriterion, StoredRun, StoryResult } from './run-result.model';
 
 function criterionOutcome(c: StoredCriterion): Outcome {
   return c.passed === null ? 'not_run' : c.passed ? 'passed' : 'failed';

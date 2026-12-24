@@ -1,4 +1,4 @@
-import type { NewRun, RunStatus, StoredCriterion, StoredStory, StoryKind } from './test-run.model';
+import type { NewRun, RunStatus, StoredCriterion, StoredStory, StoryKind } from './run-result.model';
 
 const STATUSES: RunStatus[] = ['finished', 'could_not_run'];
 const KINDS: StoryKind[] = ['web_app', 'api'];

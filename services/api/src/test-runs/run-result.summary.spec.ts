@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StoredRun } from './test-run.model';
-import { summariseRun } from './test-run.summary';
+import type { StoredRun } from './run-result.model';
+import { summariseRun } from './run-result.summary';
 
 const crit = (text: string, passed: boolean | null, failureMessage: string | null = null) => ({
   text,

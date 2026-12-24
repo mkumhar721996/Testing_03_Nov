@@ -56,7 +56,7 @@ export async function fetchLatestRun(changeId: string, signal?: AbortSignal): Pr
 
 /** The latest run of every proposed change, newest first. */
 export async function fetchLatestRuns(signal?: AbortSignal): Promise<RunResult[]> {
-  const res = await request('/test-runs/latest', signal)
+  const res = await request('/run-results/latest', signal)
   if (!res.ok) throw new Error(`Request failed: ${res.status}`)
   return (await res.json()) as RunResult[]
 }

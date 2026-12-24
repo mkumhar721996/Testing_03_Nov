@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateNewRun } from './test-run.validation';
+import { validateNewRun } from './run-result.validation';
 
 const finished = (over: Record<string, unknown> = {}) => ({
   changeTitle: 'Raise maximum bet',

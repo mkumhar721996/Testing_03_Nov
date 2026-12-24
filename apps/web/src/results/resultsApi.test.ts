@@ -30,6 +30,6 @@ describe('resultsApi', () => {
   it('fetches the latest run per change', async () => {
     respond(200, [{ id: 'r1' }])
     expect(await fetchLatestRuns()).toEqual([{ id: 'r1' }])
-    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('http://api.test/test-runs/latest')
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('http://api.test/run-results/latest')
   })
 })

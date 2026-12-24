@@ -1,115 +1,60 @@
-import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import type { NewRun, StoredRun, StoryKind } from './test-run.model';
+import type { RunStatus, RunTrigger, TestRun } from './test-run.model';
 import type { TestRunRepository } from './test-run.repository';
 
-interface RunRow {
+interface Row {
   id: string;
-  changeId: string;
-  changeTitle: string;
-  branch: string | null;
-  status: StoredRun['status'];
-  reason: string | null;
-  startedAt: string | null;
-  finishedAt: string;
+  trigger: RunTrigger;
+  ref: string;
+  change_id: string | null;
+  repository: string | null;
+  status: RunStatus;
+  started_at: Date;
+  finished_at: Date | null;
+  detail: string | null;
 }
-
-const RUN_COLUMNS = `id, change_id AS "changeId", change_title AS "changeTitle", branch, status, reason,
-  to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "startedAt",
-  to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "finishedAt"`;
 
 export class PgTestRunRepository implements TestRunRepository {
   constructor(private readonly pool: Pool) {}
 
-  async record(input: NewRun): Promise<StoredRun> {
-    const id = randomUUID();
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO test_runs (id, change_id, change_title, branch, status, reason, started_at, finished_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [id, input.changeId, input.changeTitle, input.branch, input.status, input.reason, input.startedAt, input.finishedAt],
-      );
-      for (const [i, s] of input.stories.entries()) {
-        const storyId = randomUUID();
-        await client.query(
-          `INSERT INTO test_run_stories (id, run_id, story_key, title, kind, position) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [storyId, id, s.storyKey, s.title, s.kind, i],
-        );
-        for (const [j, c] of s.criteria.entries()) {
-          await client.query(
-            `INSERT INTO test_run_criteria (id, story_id, text, position, passed, failure_message)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [randomUUID(), storyId, c.text, j, c.passed, c.failureMessage],
-          );
-        }
-      }
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release();
-    }
-    const stored = await this.load([id]);
-    return stored[0];
+  async create(run: TestRun): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO test_runs (id, trigger, ref, change_id, repository, status, started_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [run.id, run.trigger, run.ref, run.changeId ?? null, run.repository ?? null, run.status, run.startedAt],
+    );
   }
 
-  async latestForChange(changeId: string): Promise<StoredRun | null> {
-    const { rows } = await this.pool.query<{ id: string }>(
-      'SELECT id FROM test_runs WHERE change_id = $1 ORDER BY finished_at DESC LIMIT 1',
-      [changeId],
+  async finish(id: string, status: Exclude<RunStatus, 'running'>, detail?: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE test_runs SET status = $2, detail = $3, finished_at = now() WHERE id = $1 AND status = 'running'`,
+      [id, status, detail ?? null],
     );
+  }
+
+  async get(id: string): Promise<TestRun | null> {
+    // A malformed id can never match a uuid.
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const { rows } = await this.pool.query<Row>('SELECT * FROM test_runs WHERE id = $1', [id]);
     if (!rows.length) return null;
-    return (await this.load([rows[0].id]))[0];
+    const r = rows[0];
+    return {
+      id: r.id,
+      trigger: r.trigger,
+      ref: r.ref,
+      changeId: r.change_id ?? undefined,
+      repository: r.repository ?? undefined,
+      status: r.status,
+      startedAt: r.started_at,
+      finishedAt: r.finished_at ?? undefined,
+      detail: r.detail ?? undefined,
+    };
   }
 
-  async latestPerChange(): Promise<StoredRun[]> {
-    const { rows } = await this.pool.query<{ id: string }>(
-      `SELECT id FROM (
-         SELECT DISTINCT ON (change_id) id, finished_at FROM test_runs ORDER BY change_id, finished_at DESC
-       ) latest ORDER BY finished_at DESC`,
+  async failInterrupted(): Promise<number> {
+    const res = await this.pool.query(
+      `UPDATE test_runs SET status = 'errored', detail = 'interrupted', finished_at = now() WHERE status = 'running'`,
     );
-    return this.load(rows.map((r) => r.id));
-  }
-
-  /** Reads the runs with their stories and criteria ordered by position, keeping the order of `ids`. */
-  private async load(ids: string[]): Promise<StoredRun[]> {
-    if (!ids.length) return [];
-    const runs = await this.pool.query<RunRow>(`SELECT ${RUN_COLUMNS} FROM test_runs WHERE id = ANY($1::uuid[])`, [ids]);
-    const stories = await this.pool.query<{
-      id: string;
-      runId: string;
-      storyKey: string;
-      title: string;
-      kind: StoryKind;
-    }>(
-      `SELECT id, run_id AS "runId", story_key AS "storyKey", title, kind
-       FROM test_run_stories WHERE run_id = ANY($1::uuid[]) ORDER BY position`,
-      [ids],
-    );
-    const criteria = await this.pool.query<{
-      storyId: string;
-      text: string;
-      passed: boolean | null;
-      failureMessage: string | null;
-    }>(
-      `SELECT story_id AS "storyId", text, passed, failure_message AS "failureMessage"
-       FROM test_run_criteria WHERE story_id IN (SELECT id FROM test_run_stories WHERE run_id = ANY($1::uuid[]))
-       ORDER BY position`,
-      [ids],
-    );
-    const byRun = new Map(runs.rows.map((r) => [r.id, { ...r, stories: [] } as StoredRun]));
-    const byStory = new Map<string, StoredRun['stories'][number]>();
-    for (const s of stories.rows) {
-      const story = { storyKey: s.storyKey, title: s.title, kind: s.kind, criteria: [] };
-      byStory.set(s.id, story);
-      byRun.get(s.runId)?.stories.push(story);
-    }
-    for (const c of criteria.rows) {
-      byStory.get(c.storyId)?.criteria.push({ text: c.text, passed: c.passed, failureMessage: c.failureMessage });
-    }
-    return ids.map((id) => byRun.get(id)).filter((r): r is StoredRun => r !== undefined);
+    return res.rowCount ?? 0;
   }
 }
