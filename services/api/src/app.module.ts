@@ -23,6 +23,10 @@ import { PgTechnicianRepository } from './technicians/pg-technician.repository';
 import { TECHNICIAN_REPOSITORY } from './technicians/technician.repository';
 import { TestRunsModule } from './test-runs/test-runs.module';
 import { TechniciansController } from './technicians/technicians.controller';
+import { IngestGuard } from './test-runs/ingest.guard';
+import { PgRunResultRepository } from './test-runs/pg-run-result.repository';
+import { RUN_RESULT_REPOSITORY } from './test-runs/run-result.repository';
+import { RunResultsController } from './test-runs/run-results.controller';
 import { PgTriageRepository } from './triage/pg-triage.repository';
 import { TriageController } from './triage/triage.controller';
 import { TRIAGE_REPOSITORY } from './triage/triage.repository';
@@ -38,9 +42,11 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
     TechniciansController,
     TestMaintenanceController,
     TriageController,
+    RunResultsController,
   ],
   providers: [
     AdminGuard,
+    IngestGuard,
     TestMaintenanceService,
     { provide: ARTIFACTS_BASE_URL, useFactory: () => process.env.TEST_ARTIFACTS_BASE_URL ?? '' },
     {
@@ -55,6 +61,15 @@ import { GRID_GENERATOR, JACKPOT_POLICY, SPIN_REPOSITORY, SpinService } from './
           throw new Error('DATABASE_URL is required to hold proposed test fixes');
         }
         return new PgTestFixRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
+      },
+    },
+    {
+      provide: RUN_RESULT_REPOSITORY,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) {
+          throw new Error('DATABASE_URL is required to hold test run results');
+        }
+        return new PgRunResultRepository(new Pool({ connectionString: process.env.DATABASE_URL }));
       },
     },
     CapacityService,

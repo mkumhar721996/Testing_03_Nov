@@ -14,6 +14,17 @@ describe('TechniciansShell', () => {
     expect(screen.queryByText('Account')).not.toBeInTheDocument()
   })
 
+  it('marks the given section current and links Dashboard to the results dashboard', () => {
+    render(
+      <TechniciansShell current="dashboard">
+        <p>x</p>
+      </TechniciansShell>,
+    )
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '#/dashboard')
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current')
+  })
+
   it('toggles the navigation from the menu button', () => {
     render(
       <TechniciansShell>

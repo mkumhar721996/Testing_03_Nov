@@ -1,0 +1,123 @@
+openapi: 3.0.3
+info:
+  title: Test run results
+  version: 1.0.0
+  description: >
+    Pass/fail results of a test run per story and per acceptance criterion. A run that could not run
+    has status could_not_run with a reason; none of its stories or criteria is ever a failure.
+paths:
+  /proposed-changes/{changeId}/runs/latest:
+    get:
+      summary: Latest run of a proposed change
+      parameters:
+        - { name: changeId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The latest run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunResult' }
+        '404':
+          description: No finished run yet
+  /test-runs/latest:
+    get:
+      summary: Latest run of every proposed change, newest first
+      responses:
+        '200':
+          description: One run per proposed change
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RunResult' }
+  /proposed-changes/{changeId}/runs:
+    post:
+      summary: Record a run (test agent only; needs the configured ingest token in the Authorization header)
+      parameters:
+        - { name: changeId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewRun' }
+      responses:
+        '201':
+          description: The recorded run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunResult' }
+        '400':
+          description: The run is invalid; body has message and errors
+        '403':
+          description: Missing or wrong token, or the token is not configured
+components:
+  schemas:
+    Outcome:
+      type: string
+      enum: [passed, failed, not_run]
+    NewRun:
+      type: object
+      required: [changeTitle, status, finishedAt, stories]
+      properties:
+        changeTitle: { type: string }
+        branch: { type: string }
+        status: { type: string, enum: [finished, could_not_run] }
+        reason: { type: string, description: Required when status is could_not_run }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        stories:
+          type: array
+          items:
+            type: object
+            required: [storyKey, title, kind, criteria]
+            properties:
+              storyKey: { type: string }
+              title: { type: string }
+              kind: { type: string, enum: [web_app, api] }
+              criteria:
+                type: array
+                items:
+                  type: object
+                  required: [text]
+                  properties:
+                    text: { type: string }
+                    passed: { type: boolean, description: Required when finished; absent when could_not_run }
+                    failureMessage: { type: string }
+    RunResult:
+      type: object
+      properties:
+        id: { type: string }
+        changeId: { type: string }
+        changeTitle: { type: string }
+        branch: { type: string, nullable: true }
+        status: { type: string, enum: [finished, could_not_run] }
+        reason: { type: string, nullable: true }
+        finishedAt: { type: string, format: date-time }
+        durationMs: { type: integer, nullable: true }
+        counts:
+          type: object
+          properties:
+            storiesPassed: { type: integer }
+            storiesFailed: { type: integer }
+            storiesTotal: { type: integer }
+            criteriaPassed: { type: integer }
+            criteriaFailed: { type: integer }
+            criteriaTotal: { type: integer }
+        stories:
+          type: array
+          items:
+            type: object
+            properties:
+              storyKey: { type: string }
+              title: { type: string }
+              kind: { type: string, enum: [web_app, api] }
+              outcome: { $ref: '#/components/schemas/Outcome' }
+              passedCount: { type: integer }
+              criteria:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    text: { type: string }
+                    outcome: { $ref: '#/components/schemas/Outcome' }
+                    failureMessage: { type: string, nullable: true }
